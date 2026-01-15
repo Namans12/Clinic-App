@@ -1,0 +1,91 @@
+import { type ClassValue, clsx } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+export function cn(...inputs: ClassValue[]) {
+    return twMerge(clsx(inputs));
+}
+
+// Format currency in Indian Rupees
+export function formatCurrency(amount: number): string {
+    return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+    }).format(amount);
+}
+
+// Format date for display
+export function formatDate(date: Date | string): string {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    return d.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    });
+}
+
+// Format date and time for display
+export function formatDateTime(date: Date | string): string {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    return d.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+    });
+}
+
+// Format time only
+export function formatTime(date: Date | string): string {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    return d.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+    });
+}
+
+// Consultation types with default prices
+export const CONSULTATION_TYPES = {
+    consultancy: { label: 'Consultancy', defaultPrice: 500 },
+    ecg: { label: 'E.C.G', defaultPrice: 700 },
+    echo: { label: 'E.C.H.O', defaultPrice: 700 },
+} as const;
+
+// Blood groups
+export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
+
+// Payment modes
+export const PAYMENT_MODES = ['Cash', 'Card', 'UPI'] as const;
+
+// Clinic information
+export const CLINIC_INFO = {
+    name: 'Dr. Devendra Heart Care Centre',
+    address: '24 B, Shiva Colony, Natraj Nagar, J P Colony, Tonk Phatak, Jaipur, Rajasthan 302015',
+    phones: ['9799367272', '9460200045'],
+};
+
+// Helper to format patient address
+export function formatPatientAddress(
+    address_line1: string | null = null,
+    address_line2: string | null = null,
+    city: string | null = null,
+    state: string | null = null,
+    pincode: string | null = null
+): string {
+    const parts = [];
+    if (address_line1) parts.push(address_line1);
+    if (address_line2) parts.push(address_line2);
+    if (city) parts.push(city);
+    if (state && pincode) {
+        parts.push(`${state} - ${pincode}`);
+    } else if (state) {
+        parts.push(state);
+    } else if (pincode) {
+        parts.push(pincode);
+    }
+    return parts.join(', ');
+}
