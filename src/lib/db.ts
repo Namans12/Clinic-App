@@ -121,6 +121,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_patients_first_name ON patients(first_name);
   CREATE INDEX IF NOT EXISTS idx_patients_last_name ON patients(last_name);
   CREATE INDEX IF NOT EXISTS idx_patients_phone ON patients(phone);
+  CREATE INDEX IF NOT EXISTS idx_patients_age ON patients(age);
+  CREATE INDEX IF NOT EXISTS idx_patients_gender ON patients(gender);
   CREATE INDEX IF NOT EXISTS idx_receipts_date ON receipts(created_at);
   CREATE INDEX IF NOT EXISTS idx_receipts_patient ON receipts(patient_id);
   CREATE INDEX IF NOT EXISTS idx_appointments_date ON appointments(appointment_date);

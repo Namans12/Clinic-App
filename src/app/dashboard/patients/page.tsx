@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { formatDate } from '@/lib/utils';
-import { Search, Plus, User, Phone, MapPin, ChevronRight, Filter, X, Calendar } from 'lucide-react';
+import { Search, Plus, User, Phone, MapPin, ChevronRight, Filter, X, Calendar, Download, ArrowUpDown } from 'lucide-react';
 
 interface Patient {
     id: number;
@@ -35,6 +35,7 @@ export default function PatientsPage() {
     const [endDate, setEndDate] = useState('');
     const [minAge, setMinAge] = useState('');
     const [maxAge, setMaxAge] = useState('');
+    const [sortBy, setSortBy] = useState('updated_at');
 
     const hasActiveFilters = gender || startDate || endDate || minAge || maxAge;
 
@@ -44,6 +45,7 @@ export default function PatientsPage() {
         setEndDate('');
         setMinAge('');
         setMaxAge('');
+        setSortBy('updated_at');
     };
 
     const fetchPatients = useCallback(async () => {
@@ -56,6 +58,7 @@ export default function PatientsPage() {
             if (endDate) params.set('endDate', endDate);
             if (minAge) params.set('minAge', minAge);
             if (maxAge) params.set('maxAge', maxAge);
+            params.set('sortBy', sortBy);
 
             const res = await fetch(`/api/patients?${params}`);
             if (res.ok) {
@@ -68,7 +71,7 @@ export default function PatientsPage() {
         } finally {
             setLoading(false);
         }
-    }, [search, gender, startDate, endDate, minAge, maxAge]);
+    }, [search, gender, startDate, endDate, minAge, maxAge, sortBy]);
 
     useEffect(() => {
         const debounce = setTimeout(() => {
@@ -78,6 +81,39 @@ export default function PatientsPage() {
         return () => clearTimeout(debounce);
     }, [fetchPatients]);
 
+    const handleExport = async () => {
+        try {
+            const params = new URLSearchParams();
+            if (search) params.set('search', search);
+            if (gender) params.set('gender', gender);
+            if (startDate) params.set('startDate', startDate);
+            if (endDate) params.set('endDate', endDate);
+            if (minAge) params.set('minAge', minAge);
+            if (maxAge) params.set('maxAge', maxAge);
+            params.set('sortBy', sortBy);
+            params.set('export', 'true');
+
+            // Trigger download
+            window.location.href = `/api/patients?${params.toString()}`;
+        } catch (error) {
+            console.error('Export failed:', error);
+        }
+    };
+
+    const setDatePreset = (days: number | 'all') => {
+        if (days === 'all') {
+            setStartDate('');
+            setEndDate('');
+            return;
+        }
+        const end = new Date();
+        const start = new Date();
+        start.setDate(end.getDate() - days);
+
+        setEndDate(end.toISOString().split('T')[0]);
+        setStartDate(start.toISOString().split('T')[0]);
+    };
+
     return (
         <div className="space-y-6 animate-fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -85,12 +121,18 @@ export default function PatientsPage() {
                     <h1 className="text-2xl font-bold">Patients</h1>
                     <p className="text-muted-foreground">Manage patient records</p>
                 </div>
-                <Link href="/dashboard/patients/new">
-                    <Button className="gap-2">
-                        <Plus className="w-4 h-4" />
-                        Add Patient
+                <div className="flex gap-2">
+                    <Button variant="outline" onClick={handleExport} className="gap-2">
+                        <Download className="w-4 h-4" />
+                        Export
                     </Button>
-                </Link>
+                    <Link href="/dashboard/patients/new">
+                        <Button className="gap-2">
+                            <Plus className="w-4 h-4" />
+                            Add Patient
+                        </Button>
+                    </Link>
+                </div>
             </div>
 
             {/* Search and Filter Toggle */}
@@ -104,15 +146,28 @@ export default function PatientsPage() {
                         className="pl-10"
                     />
                 </div>
-                <Button
-                    variant={showFilters ? "default" : "outline"}
-                    onClick={() => setShowFilters(!showFilters)}
-                    className="gap-2"
-                >
-                    <Filter className="w-4 h-4" />
-                    Filters
-                    {hasActiveFilters && <Badge variant="secondary" className="ml-1">Active</Badge>}
-                </Button>
+                <div className="flex gap-2">
+                    <Select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                        options={[
+                            { value: 'updated_at', label: 'Recently Updated' },
+                            { value: 'created_at', label: 'Recently Added' },
+                            { value: 'first_name', label: 'Name (A-Z)' },
+                            { value: 'age', label: 'Age (Youngest)' },
+                        ]}
+                        className="w-[180px]"
+                    />
+                    <Button
+                        variant={showFilters ? "default" : "outline"}
+                        onClick={() => setShowFilters(!showFilters)}
+                        className="gap-2"
+                    >
+                        <Filter className="w-4 h-4" />
+                        Filters
+                        {hasActiveFilters && <Badge variant="secondary" className="ml-1">Active</Badge>}
+                    </Button>
+                </div>
             </div>
 
             {/* Filter Panel */}
@@ -134,6 +189,15 @@ export default function PatientsPage() {
                                     ]}
                                     className="w-32"
                                 />
+                            </div>
+
+                            {/* Date Presets */}
+                            <div className="w-full sm:w-auto space-x-2 pb-2">
+                                <Button variant="outline" size="sm" onClick={() => setDatePreset(0)} className="text-xs h-8">Today</Button>
+                                <Button variant="outline" size="sm" onClick={() => setDatePreset(7)} className="text-xs h-8">Last 7d</Button>
+                                <Button variant="outline" size="sm" onClick={() => setDatePreset(30)} className="text-xs h-8">Last 30d</Button>
+                                <Button variant="outline" size="sm" onClick={() => setDatePreset(90)} className="text-xs h-8">Last 3m</Button>
+                                <Button variant="outline" size="sm" onClick={() => setDatePreset('all')} className="text-xs h-8">All Time</Button>
                             </div>
 
                             {/* Date Range Filter */}
@@ -197,6 +261,33 @@ export default function PatientsPage() {
                 </Card>
             )}
 
+            {/* Active Filter Chips */}
+            {hasActiveFilters && (
+                <div className="flex flex-wrap gap-2 animate-fade-in">
+                    {gender && (
+                        <Badge variant="secondary" className="gap-1 pl-1 pr-2 py-1">
+                            <X className="w-3 h-3 cursor-pointer hover:text-destructive" onClick={() => setGender('')} />
+                            Gender: {gender === 'Male' ? 'Male' : gender === 'Female' ? 'Female' : 'Other'}
+                        </Badge>
+                    )}
+                    {(startDate || endDate) && (
+                        <Badge variant="secondary" className="gap-1 pl-1 pr-2 py-1">
+                            <X className="w-3 h-3 cursor-pointer hover:text-destructive" onClick={() => { setStartDate(''); setEndDate(''); }} />
+                            Registered: {startDate ? formatDate(startDate) : 'Start'} - {endDate ? formatDate(endDate) : 'Now'}
+                        </Badge>
+                    )}
+                    {(minAge || maxAge) && (
+                        <Badge variant="secondary" className="gap-1 pl-1 pr-2 py-1">
+                            <X className="w-3 h-3 cursor-pointer hover:text-destructive" onClick={() => { setMinAge(''); setMaxAge(''); }} />
+                            Age: {minAge || '0'} - {maxAge || '150'}
+                        </Badge>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-6 px-2 text-muted-foreground hover:text-foreground">
+                        Clear all
+                    </Button>
+                </div>
+            )}
+
             {/* Stats */}
             <div className="text-sm text-muted-foreground">
                 {loading ? 'Loading...' : `${total} patient${total !== 1 ? 's' : ''} found`}
@@ -213,7 +304,18 @@ export default function PatientsPage() {
                 ) : patients.length === 0 ? (
                     <Card>
                         <CardContent className="py-8 text-center text-muted-foreground">
-                            {search ? 'No patients found matching your search.' : 'No patients yet. Add your first patient.'}
+                            <div className="flex flex-col items-center gap-2">
+                                <p>
+                                    {hasActiveFilters || search
+                                        ? 'No patients found matching your criteria.'
+                                        : 'No patients yet. Add your first patient.'}
+                                </p>
+                                {(hasActiveFilters || search) && (
+                                    <Button variant="link" onClick={() => { setSearch(''); clearFilters(); }} className="text-primary">
+                                        Clear all filters
+                                    </Button>
+                                )}
+                            </div>
                         </CardContent>
                     </Card>
                 ) : (

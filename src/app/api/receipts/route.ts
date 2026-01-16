@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import db, { generateReceiptNo } from '@/lib/db';
 import { verifyToken, logAudit } from '@/lib/auth';
 import { receiptSchema } from '@/lib/validations';
+import { formatPatientAddress } from '@/lib/utils';
 
 // Helper to get authenticated user
 function getUser(request: NextRequest) {
@@ -160,13 +161,24 @@ export async function POST(request: NextRequest) {
         p.phone as patient_phone, 
         p.age as patient_age, 
         p.gender as patient_gender,
-        (COALESCE(p.address_line1, '') || CASE WHEN p.address_line2 IS NOT NULL THEN ', ' || p.address_line2 ELSE '' END || CASE WHEN p.city IS NOT NULL THEN ', ' || p.city ELSE '' END || CASE WHEN p.state IS NOT NULL THEN ', ' || p.state ELSE '' END || CASE WHEN p.pincode IS NOT NULL THEN ' - ' || p.pincode ELSE '' END) as patient_address
+        p.address_line1, p.address_line2, p.city, p.state, p.pincode
       FROM receipts r
       LEFT JOIN patients p ON r.patient_id = p.id
       WHERE r.id = ?
-    `).get(receiptInfo.lastInsertRowid);
+    `).get(receiptInfo.lastInsertRowid) as any;
 
-        return NextResponse.json({ receipt }, { status: 201 });
+        const formattedReceipt = {
+            ...receipt,
+            patient_address: formatPatientAddress(
+                receipt.address_line1,
+                receipt.address_line2,
+                receipt.city,
+                receipt.state,
+                receipt.pincode
+            ),
+        };
+
+        return NextResponse.json({ receipt: formattedReceipt }, { status: 201 });
     } catch (error) {
         console.error('Error creating receipt:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

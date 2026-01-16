@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import db from '@/lib/db';
 import { verifyToken } from '@/lib/auth';
+import { formatPatientAddress } from '@/lib/utils';
 
 // Helper to get authenticated user
 function getUser(request: NextRequest) {
@@ -24,19 +25,19 @@ export async function GET(
 
     try {
         const receipt = db.prepare(`
-      SELECT r.*, 
-             (p.first_name || ' ' || COALESCE(p.middle_name || ' ', '') || p.last_name) as patient_name,
-             p.phone as patient_phone, 
-             p.age as patient_age, 
-             p.gender as patient_gender, 
-             (COALESCE(p.address_line1, '') || CASE WHEN p.address_line2 IS NOT NULL THEN ', ' || p.address_line2 ELSE '' END || CASE WHEN p.city IS NOT NULL THEN ', ' || p.city ELSE '' END || CASE WHEN p.state IS NOT NULL THEN ', ' || p.state ELSE '' END || CASE WHEN p.pincode IS NOT NULL THEN ' - ' || p.pincode ELSE '' END) as patient_address,
-             p.blood_group as patient_blood_group,
-             u.name as created_by_name
+      SELECT r.*,
+            (p.first_name || ' ' || COALESCE(p.middle_name || ' ', '') || p.last_name) as patient_name,
+            p.phone as patient_phone,
+            p.age as patient_age,
+            p.gender as patient_gender,
+            p.address_line1, p.address_line2, p.city, p.state, p.pincode,
+            p.blood_group as patient_blood_group,
+            u.name as created_by_name
       FROM receipts r
       LEFT JOIN patients p ON r.patient_id = p.id
       LEFT JOIN users u ON r.created_by = u.id
       WHERE r.id = ?
-    `).get(id);
+            `).get(id) as any;
 
         if (!receipt) {
             return NextResponse.json({ error: 'Receipt not found' }, { status: 404 });
@@ -45,10 +46,21 @@ export async function GET(
         // Get associated visit
         const visit = db.prepare(`
       SELECT * FROM visits WHERE receipt_id = ?
-    `).get(id);
+            `).get(id);
+
+        const formattedReceipt = {
+            ...receipt,
+            patient_address: formatPatientAddress(
+                receipt.address_line1,
+                receipt.address_line2,
+                receipt.city,
+                receipt.state,
+                receipt.pincode
+            ),
+        };
 
         return NextResponse.json({
-            receipt,
+            receipt: formattedReceipt,
             visit,
         });
     } catch (error) {

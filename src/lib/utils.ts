@@ -67,3 +67,25 @@ export const CLINIC_INFO = {
     address: '24 B, Shiva Colony, Natraj Nagar, J P Colony, Tonk Phatak, Jaipur, Rajasthan 302015',
     phones: ['9799367272', '9460200045'],
 };
+
+// Helper to format patient address
+export function formatPatientAddress(
+    address_line1: string | null = null,
+    address_line2: string | null = null,
+    city: string | null = null,
+    state: string | null = null,
+    pincode: string | null = null
+): string {
+    const parts = [];
+    if (address_line1) parts.push(address_line1);
+    if (address_line2) parts.push(address_line2);
+    if (city) parts.push(city);
+    if (state && pincode) {
+        parts.push(`${state} - ${pincode}`);
+    } else if (state) {
+        parts.push(state);
+    } else if (pincode) {
+        parts.push(pincode);
+    }
+    return parts.join(', ');
+}

@@ -55,8 +55,13 @@ export async function GET(request: NextRequest) {
     const endDate = searchParams.get('endDate') || '';
     const minAge = searchParams.get('minAge') || '';
     const maxAge = searchParams.get('maxAge') || '';
-    const limit = parseInt(searchParams.get('limit') || '50');
-    const offset = parseInt(searchParams.get('offset') || '0');
+    const sortBy = searchParams.get('sortBy') || 'updated_at';
+    const sortOrder = searchParams.get('sortOrder') || 'DESC';
+    const isExport = searchParams.get('export') === 'true';
+
+    // Default limit/offset only if not exporting
+    const limit = isExport ? -1 : parseInt(searchParams.get('limit') || '50');
+    const offset = isExport ? 0 : parseInt(searchParams.get('offset') || '0');
 
     try {
         // Build dynamic WHERE clauses
@@ -96,15 +101,50 @@ export async function GET(request: NextRequest) {
 
         const whereClause = conditions.join(' AND ');
 
-        const patients = db.prepare(`
+        // Validate sort column to prevent SQL injection
+        const allowedSortColumns = ['first_name', 'created_at', 'updated_at', 'age'];
+        const sortColumn = allowedSortColumns.includes(sortBy) ? sortBy : 'updated_at';
+        const order = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
+        const query = `
             SELECT *,
               (first_name || ' ' || COALESCE(middle_name || ' ', '') || last_name) as name,
               (COALESCE(address_line1, '') || ', ' || COALESCE(city, '') || ', ' || COALESCE(state, '')) as address
             FROM patients 
             WHERE ${whereClause}
-            ORDER BY updated_at DESC
-            LIMIT ? OFFSET ?
-        `).all(...params, limit, offset);
+            ORDER BY ${sortColumn} ${order}
+            ${limit !== -1 ? 'LIMIT ? OFFSET ?' : ''}
+        `;
+
+        const queryParams = limit !== -1 ? [...params, limit, offset] : [...params];
+        const patients = db.prepare(query).all(...queryParams);
+
+        // Handle Export
+        if (isExport) {
+            // Generate CSV
+            const csvHeader = ['Patient ID', 'Name', 'Age', 'Gender', 'Phone', 'Address', 'Registered Date'];
+            const csvRows = (patients as any[]).map(p => [
+                p.id,
+                `"${p.name}"`, // Quote to handle commas in names
+                p.age || '',
+                p.gender || '',
+                p.phone || '',
+                `"${p.address}"`, // Quote to handle commas in address
+                new Date(p.created_at).toLocaleDateString()
+            ]);
+
+            const csvContent = [
+                csvHeader.join(','),
+                ...csvRows.map(row => row.join(','))
+            ].join('\n');
+
+            return new NextResponse(csvContent, {
+                headers: {
+                    'Content-Type': 'text/csv',
+                    'Content-Disposition': `attachment; filename="patients_export_${new Date().toISOString().split('T')[0]}.csv"`
+                }
+            });
+        }
 
         const total = db.prepare(`
             SELECT COUNT(*) as count FROM patients 
