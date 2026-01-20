@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { CLINIC_INFO } from '@/lib/utils';
+import { CLINIC_INFO, formatDate } from '@/lib/utils';
 import {
     Download,
     Database,
@@ -16,7 +16,15 @@ import {
     Loader2,
     Check,
     AlertCircle,
+    Trash2,
+    RefreshCw,
 } from 'lucide-react';
+
+interface BackupFile {
+    filename: string;
+    size: number;
+    created: string;
+}
 
 export default function SettingsPage() {
     const { user } = useAuth();
@@ -24,6 +32,10 @@ export default function SettingsPage() {
     const [backupLoading, setBackupLoading] = useState(false);
     const [backupSuccess, setBackupSuccess] = useState(false);
     const [backupError, setBackupError] = useState('');
+    const [backups, setBackups] = useState<BackupFile[]>([]);
+    const [loadingBackups, setLoadingBackups] = useState(true);
+    const [downloadingFile, setDownloadingFile] = useState<string | null>(null);
+    const [deletingFile, setDeletingFile] = useState<string | null>(null);
 
     const [passwordForm, setPasswordForm] = useState({
         currentPassword: '',
@@ -39,6 +51,26 @@ export default function SettingsPage() {
         return null;
     }
 
+    // Fetch existing backups
+    const fetchBackups = async () => {
+        try {
+            const res = await fetch('/api/backup');
+            if (res.ok) {
+                const data = await res.json();
+                setBackups(data.backups || []);
+            }
+        } catch {
+            // Silently fail
+        } finally {
+            setLoadingBackups(false);
+        }
+    };
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        fetchBackups();
+    }, []);
+
     const handleBackup = async () => {
         setBackupLoading(true);
         setBackupError('');
@@ -47,8 +79,8 @@ export default function SettingsPage() {
         try {
             const res = await fetch('/api/backup', { method: 'POST' });
             if (res.ok) {
-                const data = await res.json();
                 setBackupSuccess(true);
+                fetchBackups(); // Refresh backup list
                 setTimeout(() => setBackupSuccess(false), 3000);
             } else {
                 const data = await res.json();
@@ -59,6 +91,55 @@ export default function SettingsPage() {
         } finally {
             setBackupLoading(false);
         }
+    };
+
+    const handleDownloadBackup = async (filename: string) => {
+        setDownloadingFile(filename);
+        try {
+            const res = await fetch(`/api/backup/${encodeURIComponent(filename)}`);
+            if (res.ok) {
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            }
+        } catch {
+            setBackupError('Failed to download backup');
+        } finally {
+            setDownloadingFile(null);
+        }
+    };
+
+    const handleDeleteBackup = async (filename: string) => {
+        if (!confirm(`Are you sure you want to delete "${filename}"?`)) return;
+        
+        setDeletingFile(filename);
+        try {
+            const res = await fetch(`/api/backup/${encodeURIComponent(filename)}`, {
+                method: 'DELETE'
+            });
+            if (res.ok) {
+                fetchBackups(); // Refresh backup list
+            } else {
+                const data = await res.json();
+                setBackupError(data.error || 'Failed to delete backup');
+            }
+        } catch {
+            setBackupError('Failed to delete backup');
+        } finally {
+            setDeletingFile(null);
+        }
+    };
+
+    const formatFileSize = (bytes: number) => {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     };
 
     const handlePasswordChange = async (e: React.FormEvent) => {
@@ -138,10 +219,10 @@ export default function SettingsPage() {
                         Data Backup
                     </CardTitle>
                     <CardDescription>
-                        Create a backup of your clinic database. Backups are stored in the /backups folder.
+                        Create and manage backups of your clinic database.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-4">
                     <div className="flex items-center gap-4">
                         <Button onClick={handleBackup} disabled={backupLoading} className="gap-2">
                             {backupLoading ? (
@@ -161,14 +242,77 @@ export default function SettingsPage() {
                                 </>
                             )}
                         </Button>
+                        <Button 
+                            variant="outline" 
+                            size="icon" 
+                            onClick={fetchBackups}
+                            disabled={loadingBackups}
+                        >
+                            <RefreshCw className={`w-4 h-4 ${loadingBackups ? 'animate-spin' : ''}`} />
+                        </Button>
                     </div>
+                    
                     {backupError && (
-                        <p className="text-sm text-destructive mt-2 flex items-center gap-1">
+                        <p className="text-sm text-destructive flex items-center gap-1">
                             <AlertCircle className="w-4 h-4" />
                             {backupError}
                         </p>
                     )}
-                    <p className="text-sm text-muted-foreground mt-4">
+
+                    {/* Existing Backups List */}
+                    {backups.length > 0 && (
+                        <div className="space-y-2">
+                            <p className="text-sm font-medium text-muted-foreground">
+                                Existing Backups ({backups.length})
+                            </p>
+                            <div className="space-y-2 max-h-64 overflow-y-auto">
+                                {backups.map((backup) => (
+                                    <div 
+                                        key={backup.filename} 
+                                        className="flex items-center justify-between p-3 bg-accent/50 rounded-lg"
+                                    >
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-sm font-medium truncate">
+                                                {backup.filename}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {formatFileSize(backup.size)} • {formatDate(backup.created)}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-2 ml-4">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => handleDownloadBackup(backup.filename)}
+                                                disabled={downloadingFile === backup.filename}
+                                            >
+                                                {downloadingFile === backup.filename ? (
+                                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                                ) : (
+                                                    <Download className="w-4 h-4" />
+                                                )}
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => handleDeleteBackup(backup.filename)}
+                                                disabled={deletingFile === backup.filename}
+                                                className="text-destructive hover:text-destructive"
+                                            >
+                                                {deletingFile === backup.filename ? (
+                                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                                ) : (
+                                                    <Trash2 className="w-4 h-4" />
+                                                )}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    <p className="text-sm text-muted-foreground">
                         Tip: The system automatically keeps the last 10 backups. Older backups are deleted automatically.
                     </p>
                 </CardContent>

@@ -11,10 +11,21 @@ export const patientSchema = z.object({
     first_name: z.string().min(1, 'First name is required'),
     middle_name: z.string().optional(),
     last_name: z.string().min(1, 'Last name is required'),
+    date_of_birth: z.string().optional().refine((val) => {
+        if (!val) return true;
+        const date = new Date(val);
+        return !isNaN(date.getTime()) && date <= new Date();
+    }, 'Invalid date of birth'),
     age: z.coerce.number().int().min(1, 'Age must be at least 1').max(150, 'Age must be realistic').optional(),
-    gender: z.enum(['Male', 'Female', 'Other']).optional(),
+    gender: z.enum(['Male', 'Female', 'Other', 'Unknown']).optional(),
     phone: z.string()
         .regex(/^[6-9]\d{9}$/, 'Phone number must start with 6-9 and be exactly 10 digits')
+        .refine((val) => {
+            if (!val) return true;
+            // Block dummy/test numbers
+            const dummyPatterns = ['0000000000', '1111111111', '1234567890', '9999999999', '9000000000', '8888888888', '7777777777'];
+            return !dummyPatterns.includes(val);
+        }, 'Please enter a valid phone number (not a test/dummy number)')
         .optional()
         .or(z.literal('')),
     address_line1: z.string().optional(),
@@ -25,7 +36,7 @@ export const patientSchema = z.object({
         .regex(/^\d{6}$/, 'Pincode must be exactly 6 digits')
         .optional()
         .or(z.literal('')),
-    blood_group: z.string().optional(),
+    blood_group: z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', '']).optional().or(z.literal('')),
     allergies: z.string().optional(),
     chronic_conditions: z.string().optional(),
     emergency_contact_name: z.string().optional(),
@@ -51,6 +62,8 @@ export const receiptSchema = z.object({
     diagnosis: z.string().optional(),
     prescription: z.string().optional(),
     doctor_notes: z.string().optional(),
+    follow_up_date: z.string().optional(),
+    follow_up_notes: z.string().optional(),
 });
 
 // Appointment validation

@@ -26,16 +26,32 @@ export async function PUT(
         const body = await request.json();
         const { status, notes } = body;
 
-        const existing = db.prepare('SELECT id FROM appointments WHERE id = ?').get(id);
+        const existing = db.prepare('SELECT id, status as old_status, notes as old_notes FROM appointments WHERE id = ?').get(id) as { id: number; old_status: string; old_notes: string | null } | undefined;
         if (!existing) {
             return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
         }
 
-        db.prepare(`
-      UPDATE appointments SET status = ?, notes = ? WHERE id = ?
-    `).run(status, notes || null, id);
+        // Determine if status is changing
+        const isStatusChanging = status && status !== existing.old_status;
+        
+        // Get local timestamp (IST) instead of UTC
+        const localNow = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).replace(' ', ' ');
+        
+        // Update appointment with status change tracking
+        if (isStatusChanging) {
+            db.prepare(`
+                UPDATE appointments 
+                SET status = ?, notes = ?, status_changed_at = ?, status_changed_by = ?, updated_at = ? 
+                WHERE id = ?
+            `).run(status, notes ?? existing.old_notes, localNow, user.id, localNow, id);
+        } else if (notes !== undefined) {
+            // Only notes changed
+            db.prepare(`
+                UPDATE appointments SET notes = ?, updated_at = ? WHERE id = ?
+            `).run(notes, localNow, id);
+        }
 
-        logAudit(user.id, 'UPDATE', 'appointment', parseInt(id), `Updated appointment status to ${status}`);
+        logAudit(user.id, 'UPDATE', 'appointment', parseInt(id), `Updated appointment${status ? ' status to ' + status : ''}`);
 
         const appointment = db.prepare(`
       SELECT a.*, 

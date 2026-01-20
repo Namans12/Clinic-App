@@ -290,17 +290,18 @@ export default function DashboardPage() {
                                         </div>
                                         <div className="space-y-2">
                                             {followUps.today?.map((fu) => (
-                                                <Link
-                                                    key={fu.id}
-                                                    href={`/dashboard/patients/${fu.patient_id}`}
-                                                    className="flex items-center justify-between p-2 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors"
-                                                >
-                                                    <div>
-                                                        <p className="font-medium text-sm">{fu.patient_name}</p>
-                                                        <p className="text-xs text-muted-foreground">{fu.follow_up_notes || fu.diagnosis || 'Follow-up scheduled'}</p>
-                                                    </div>
-                                                    <Badge variant="default">Today</Badge>
-                                                </Link>
+                                                <div key={`today-${fu.patient_id}-${fu.id}`}>
+                                                    <Link
+                                                        href={`/dashboard/patients/${fu.patient_id}`}
+                                                        className="flex items-center justify-between p-2 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors"
+                                                    >
+                                                        <div>
+                                                            <p className="font-medium text-sm">{fu.patient_name}</p>
+                                                            <p className="text-xs text-muted-foreground">{fu.follow_up_notes || fu.diagnosis || 'Follow-up scheduled'}</p>
+                                                        </div>
+                                                        <Badge variant="default">Today</Badge>
+                                                    </Link>
+                                                </div>
                                             ))}
                                         </div>
                                     </div>
@@ -315,7 +316,7 @@ export default function DashboardPage() {
                                         </div>
                                         <div className="space-y-2">
                                             {followUps.upcoming?.slice(0, 3).map((fu) => (
-                                                <div key={fu.id}>
+                                                <div key={`upcoming-${fu.patient_id}-${fu.id}`}>
                                                     <Link
                                                         href={`/dashboard/patients/${fu.patient_id}`}
                                                         className="flex items-center justify-between p-2 rounded-lg border border-border hover:bg-accent/50 transition-colors"

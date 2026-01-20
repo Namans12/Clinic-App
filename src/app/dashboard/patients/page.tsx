@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { formatDate } from '@/lib/utils';
-import { Search, Plus, User, Phone, MapPin, ChevronRight, Filter, X, Calendar, Download, ArrowUpDown } from 'lucide-react';
+import { Search, Plus, User, Phone, MapPin, ChevronRight, Filter, X, Calendar, Download, ArrowUpDown, Receipt } from 'lucide-react';
 
 interface Patient {
     id: number;
@@ -20,6 +20,8 @@ interface Patient {
     blood_group: string | null;
     created_at: string;
     updated_at: string;
+    visit_count: number;
+    last_visit_date: string | null;
 }
 
 export default function PatientsPage() {
@@ -90,7 +92,8 @@ export default function PatientsPage() {
             if (endDate) params.set('endDate', endDate);
             if (minAge) params.set('minAge', minAge);
             if (maxAge) params.set('maxAge', maxAge);
-            params.set('sortBy', sortBy);
+            params.set('sortBy', 'id');
+            params.set('sortOrder', 'ASC');
             params.set('export', 'true');
 
             // Trigger download
@@ -320,51 +323,68 @@ export default function PatientsPage() {
                     </Card>
                 ) : (
                     patients.map((patient) => (
-                        <Link key={patient.id} href={`/dashboard/patients/${patient.id}`}>
-                            <Card className="card-hover cursor-pointer">
-                                <CardContent className="p-4">
-                                    <div className="flex items-center gap-4">
-                                        <div className="flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 text-primary font-semibold text-lg">
-                                            {patient.name.charAt(0).toUpperCase()}
+                        <Card key={patient.id} className="card-hover">
+                            <CardContent className="p-4">
+                                <div className="flex items-center gap-4">
+                                    <Link href={`/dashboard/patients/${patient.id}`} className="flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 text-primary font-semibold text-lg flex-shrink-0">
+                                        {patient.name.charAt(0).toUpperCase()}
+                                    </Link>
+                                    <Link href={`/dashboard/patients/${patient.id}`} className="flex-1 min-w-0">
+                                        <div className="flex items-center gap-2">
+                                            <h3 className="font-semibold truncate">{patient.name}</h3>
+                                            {patient.blood_group && (
+                                                <Badge variant="outline">{patient.blood_group}</Badge>
+                                            )}
+                                            {patient.visit_count > 0 && (
+                                                <Badge variant="secondary" className="text-xs">
+                                                    {patient.visit_count} visit{patient.visit_count !== 1 ? 's' : ''}
+                                                </Badge>
+                                            )}
                                         </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2">
-                                                <h3 className="font-semibold truncate">{patient.name}</h3>
-                                                {patient.blood_group && (
-                                                    <Badge variant="outline">{patient.blood_group}</Badge>
-                                                )}
-                                            </div>
-                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground mt-1">
-                                                {patient.age && patient.gender && (
-                                                    <span className="flex items-center gap-1">
-                                                        <User className="w-3 h-3" />
-                                                        {patient.age} yrs, {patient.gender}
-                                                    </span>
-                                                )}
-                                                {patient.phone && (
-                                                    <span className="flex items-center gap-1">
-                                                        <Phone className="w-3 h-3" />
-                                                        {patient.phone}
-                                                    </span>
-                                                )}
-                                                {patient.address && (
-                                                    <span className="flex items-center gap-1 truncate max-w-[200px]">
-                                                        <MapPin className="w-3 h-3 flex-shrink-0" />
-                                                        {patient.address}
-                                                    </span>
-                                                )}
-                                            </div>
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground mt-1">
+                                            {patient.age && patient.gender && (
+                                                <span className="flex items-center gap-1">
+                                                    <User className="w-3 h-3" />
+                                                    {patient.age} yrs, {patient.gender}
+                                                </span>
+                                            )}
+                                            {patient.phone && (
+                                                <span className="flex items-center gap-1">
+                                                    <Phone className="w-3 h-3" />
+                                                    {patient.phone}
+                                                </span>
+                                            )}
+                                            {patient.address && (
+                                                <span className="flex items-center gap-1 truncate max-w-[200px]">
+                                                    <MapPin className="w-3 h-3 flex-shrink-0" />
+                                                    {patient.address}
+                                                </span>
+                                            )}
                                         </div>
-                                        <div className="hidden sm:flex flex-col items-end gap-1">
-                                            <span className="text-xs text-muted-foreground">
-                                                Last visit: {formatDate(patient.updated_at)}
-                                            </span>
-                                            <ChevronRight className="w-5 h-5 text-muted-foreground" />
-                                        </div>
+                                    </Link>
+                                    <div className="hidden sm:flex flex-col items-end gap-2">
+                                        <span className="text-xs text-muted-foreground">
+                                            {patient.last_visit_date 
+                                                ? `Last visit: ${formatDate(patient.last_visit_date)}`
+                                                : `Registered: ${formatDate(patient.created_at)}`
+                                            }
+                                        </span>
+                                        <Link 
+                                            href={`/dashboard/billing/new?patient=${patient.id}`}
+                                            onClick={(e) => e.stopPropagation()}
+                                        >
+                                            <Button size="sm" variant="outline" className="gap-1 h-7 text-xs">
+                                                <Receipt className="w-3 h-3" />
+                                                New Visit
+                                            </Button>
+                                        </Link>
                                     </div>
-                                </CardContent>
-                            </Card>
-                        </Link>
+                                    <Link href={`/dashboard/patients/${patient.id}`} className="sm:hidden">
+                                        <ChevronRight className="w-5 h-5 text-muted-foreground" />
+                                    </Link>
+                                </div>
+                            </CardContent>
+                        </Card>
                     ))
                 )}
             </div>

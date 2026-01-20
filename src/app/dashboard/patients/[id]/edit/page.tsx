@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
 import { BLOOD_GROUPS } from '@/lib/utils';
-import { ArrowLeft, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Loader2, Save, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 
 const INDIAN_STATES = [
@@ -25,6 +25,7 @@ interface Patient {
     first_name: string;
     middle_name: string | null;
     last_name: string;
+    date_of_birth: string | null;
     age: number | null;
     gender: string | null;
     phone: string | null;
@@ -56,6 +57,7 @@ export default function EditPatientPage({ params }: { params: Promise<{ id: stri
         first_name: '',
         middle_name: '',
         last_name: '',
+        date_of_birth: '',
         age: '',
         gender: '',
         phone: '',
@@ -84,6 +86,7 @@ export default function EditPatientPage({ params }: { params: Promise<{ id: stri
                         first_name: patient.first_name || '',
                         middle_name: patient.middle_name || '',
                         last_name: patient.last_name || '',
+                        date_of_birth: patient.date_of_birth || '',
                         age: patient.age?.toString() || '',
                         gender: patient.gender || '',
                         phone: patient.phone || '',
@@ -129,6 +132,27 @@ export default function EditPatientPage({ params }: { params: Promise<{ id: stri
             if (fieldErrors[name]) {
                 setFieldErrors(prev => ({ ...prev, [name]: '' }));
             }
+            return;
+        }
+
+        // For date of birth, auto-calculate age
+        if (name === 'date_of_birth') {
+            setFormData(prev => {
+                const newData = { ...prev, [name]: value };
+                if (value) {
+                    const birthDate = new Date(value);
+                    const today = new Date();
+                    let age = today.getFullYear() - birthDate.getFullYear();
+                    const monthDiff = today.getMonth() - birthDate.getMonth();
+                    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+                        age--;
+                    }
+                    if (age >= 0 && age <= 150) {
+                        newData.age = String(age);
+                    }
+                }
+                return newData;
+            });
             return;
         }
 
@@ -209,6 +233,7 @@ export default function EditPatientPage({ params }: { params: Promise<{ id: stri
                 body: JSON.stringify({
                     ...formData,
                     age: formData.age ? parseInt(formData.age) : undefined,
+                    date_of_birth: formData.date_of_birth || undefined,
                 }),
             });
 
@@ -291,7 +316,15 @@ export default function EditPatientPage({ params }: { params: Promise<{ id: stri
                             />
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-3">
+                        <div className="grid gap-4 sm:grid-cols-4">
+                            <Input
+                                label="Date of Birth"
+                                name="date_of_birth"
+                                type="date"
+                                value={formData.date_of_birth}
+                                onChange={handleChange}
+                                max={new Date().toISOString().split('T')[0]}
+                            />
                             <Input
                                 label="Age"
                                 name="age"
@@ -311,6 +344,7 @@ export default function EditPatientPage({ params }: { params: Promise<{ id: stri
                                     { value: 'Male', label: 'Male' },
                                     { value: 'Female', label: 'Female' },
                                     { value: 'Other', label: 'Other' },
+                                    { value: 'Unknown', label: 'Unknown' },
                                 ]}
                                 placeholder="Select gender"
                             />
@@ -418,7 +452,15 @@ export default function EditPatientPage({ params }: { params: Promise<{ id: stri
 
                         {/* Emergency Contact */}
                         <div className="border-t pt-4 mt-4">
-                            <h3 className="font-medium mb-4">Emergency Contact (Optional)</h3>
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="font-medium">Emergency Contact {parseInt(formData.age) >= 60 ? '' : '(Optional)'}</h3>
+                                {parseInt(formData.age) >= 60 && !formData.emergency_contact_phone && (
+                                    <span className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                                        <AlertTriangle className="w-3 h-3" />
+                                        Recommended for patients 60+
+                                    </span>
+                                )}
+                            </div>
                             <div className="space-y-4">
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <Input

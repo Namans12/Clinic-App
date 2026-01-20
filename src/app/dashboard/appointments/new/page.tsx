@@ -27,14 +27,32 @@ export default function NewAppointmentPage() {
     const [patients, setPatients] = useState<Patient[]>([]);
     const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 
-    // Get tomorrow's date as default
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const defaultDate = tomorrow.toISOString().split('T')[0];
+    // Get today's date as default
+    const today = new Date();
+    const defaultDate = today.toISOString().split('T')[0];
+
+    // Get next rounded time (round to next 30-min or hour)
+    const getDefaultTime = () => {
+        const now = new Date();
+        const minutes = now.getMinutes();
+        
+        if (minutes < 30) {
+            // Round to 30 minutes
+            now.setMinutes(30);
+        } else {
+            // Round to next hour
+            now.setHours(now.getHours() + 1);
+            now.setMinutes(0);
+        }
+        
+        const hours = now.getHours().toString().padStart(2, '0');
+        const mins = now.getMinutes().toString().padStart(2, '0');
+        return `${hours}:${mins}`;
+    };
 
     const [formData, setFormData] = useState({
         appointment_date: defaultDate,
-        appointment_time: '10:00',
+        appointment_time: getDefaultTime(),
         consultation_type: 'Consultancy',
         notes: '',
     });

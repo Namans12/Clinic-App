@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatDate, formatDateTime, formatCurrency, CLINIC_INFO } from '@/lib/utils';
-import { ArrowLeft, Printer, Download } from 'lucide-react';
+import { ArrowLeft, Printer, Download, XCircle, Loader2 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import { HeartLogoPrint } from '@/components/HeartLogo';
 
 interface Receipt {
@@ -31,6 +32,9 @@ interface Receipt {
     notes: string | null;
     created_at: string;
     created_by_name: string;
+    status: string;
+    cancelled_at: string | null;
+    cancellation_reason: string | null;
 }
 
 interface Visit {
@@ -41,9 +45,13 @@ interface Visit {
 
 export default function ReceiptDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
+    const { user } = useAuth();
     const [receipt, setReceipt] = useState<Receipt | null>(null);
     const [visit, setVisit] = useState<Visit | null>(null);
     const [loading, setLoading] = useState(true);
+    const [cancelling, setCancelling] = useState(false);
+    const [showCancelDialog, setShowCancelDialog] = useState(false);
+    const [cancelReason, setCancelReason] = useState('');
     const printRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -64,6 +72,39 @@ export default function ReceiptDetailPage({ params }: { params: Promise<{ id: st
 
         fetchReceipt();
     }, [id]);
+
+    const handleCancel = async () => {
+        if (!cancelReason.trim()) {
+            alert('Please provide a reason for cancellation');
+            return;
+        }
+
+        setCancelling(true);
+        try {
+            const res = await fetch(`/api/receipts/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'cancel',
+                    reason: cancelReason.trim()
+                })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                setReceipt(data.receipt);
+                setShowCancelDialog(false);
+                setCancelReason('');
+            } else {
+                const data = await res.json();
+                alert(data.error || 'Failed to cancel receipt');
+            }
+        } catch {
+            alert('Network error');
+        } finally {
+            setCancelling(false);
+        }
+    };
 
     const handlePrint = () => {
         window.print();
@@ -89,9 +130,69 @@ export default function ReceiptDetailPage({ params }: { params: Promise<{ id: st
     }
 
     const consultationTypes = receipt.consultation_types.split(',');
+    const isCancelled = receipt.status === 'Cancelled';
 
     return (
         <div className="space-y-6 animate-fade-in">
+            {/* Cancelled Banner */}
+            {isCancelled && (
+                <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 no-print">
+                    <div className="flex items-center gap-2 text-destructive">
+                        <XCircle className="w-5 h-5" />
+                        <span className="font-semibold">This receipt has been cancelled</span>
+                    </div>
+                    {receipt.cancellation_reason && (
+                        <p className="text-sm text-muted-foreground mt-1">Reason: {receipt.cancellation_reason}</p>
+                    )}
+                    {receipt.cancelled_at && (
+                        <p className="text-xs text-muted-foreground mt-1">Cancelled on: {formatDateTime(receipt.cancelled_at)}</p>
+                    )}
+                </div>
+            )}
+
+            {/* Cancel Dialog */}
+            {showCancelDialog && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 no-print">
+                    <Card className="w-full max-w-md mx-4">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-destructive">
+                                <XCircle className="w-5 h-5" />
+                                Cancel Receipt
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <p className="text-sm text-muted-foreground">
+                                Are you sure you want to cancel receipt <strong>{receipt.receipt_no}</strong>? This action cannot be undone.
+                            </p>
+                            <div>
+                                <label className="text-sm font-medium">Reason for cancellation *</label>
+                                <textarea
+                                    value={cancelReason}
+                                    onChange={(e) => setCancelReason(e.target.value)}
+                                    placeholder="Enter reason for cancellation..."
+                                    className="w-full mt-1.5 px-3 py-2 border rounded-md text-sm min-h-[80px] focus:outline-none focus:ring-2 focus:ring-ring"
+                                />
+                            </div>
+                            <div className="flex gap-2 justify-end">
+                                <Button variant="outline" onClick={() => setShowCancelDialog(false)} disabled={cancelling}>
+                                    Keep Receipt
+                                </Button>
+                                <Button variant="destructive" onClick={handleCancel} disabled={cancelling || !cancelReason.trim()}>
+                                    {cancelling ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                            Cancelling...
+                                        </>
+                                    ) : (
+                                        'Cancel Receipt'
+                                    )}
+                                </Button>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
+
             {/* Header - No Print */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 no-print">
                 <div className="flex items-center gap-4">
@@ -101,12 +202,21 @@ export default function ReceiptDetailPage({ params }: { params: Promise<{ id: st
                         </Button>
                     </Link>
                     <div>
-                        <h1 className="text-2xl font-bold">Receipt {receipt.receipt_no}</h1>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-2xl font-bold">Receipt {receipt.receipt_no}</h1>
+                            {isCancelled && <Badge variant="destructive">Cancelled</Badge>}
+                        </div>
                         <p className="text-muted-foreground">{formatDateTime(receipt.created_at)}</p>
                     </div>
                 </div>
                 <div className="flex items-center gap-2 ml-auto sm:ml-0">
-                    <Button onClick={handlePrint} className="gap-2">
+                    {!isCancelled && user?.role === 'doctor' && (
+                        <Button variant="outline" onClick={() => setShowCancelDialog(true)} className="gap-2 text-destructive hover:text-destructive">
+                            <XCircle className="w-4 h-4" />
+                            Cancel
+                        </Button>
+                    )}
+                    <Button onClick={handlePrint} className="gap-2" disabled={isCancelled}>
                         <Printer className="w-4 h-4" />
                         Print Receipt
                     </Button>

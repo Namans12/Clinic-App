@@ -19,7 +19,11 @@ import {
     User,
     Heart,
     AlertCircle,
+    GitMerge,
+    Loader2,
+    Search,
 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
 interface Patient {
     id: number;
@@ -56,6 +60,17 @@ interface Visit {
     payment_status: string;
 }
 
+interface MergeCandidate {
+    id: number;
+    name: string;
+    first_name: string;
+    last_name: string;
+    age: number | null;
+    gender: string | null;
+    phone: string | null;
+    city: string | null;
+}
+
 export default function PatientDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
     const router = useRouter();
@@ -64,6 +79,14 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
     const [visits, setVisits] = useState<Visit[]>([]);
     const [loading, setLoading] = useState(true);
     const [deleting, setDeleting] = useState(false);
+    
+    // Merge states
+    const [showMergeDialog, setShowMergeDialog] = useState(false);
+    const [mergeSearch, setMergeSearch] = useState('');
+    const [mergeCandidates, setMergeCandidates] = useState<MergeCandidate[]>([]);
+    const [searchingMerge, setSearchingMerge] = useState(false);
+    const [selectedMergePatient, setSelectedMergePatient] = useState<MergeCandidate | null>(null);
+    const [merging, setMerging] = useState(false);
 
     useEffect(() => {
         const fetchPatient = async () => {
@@ -106,6 +129,70 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
         }
     };
 
+    // Merge patient search
+    const searchMergeCandidates = async (searchTerm: string) => {
+        if (searchTerm.length < 2) {
+            setMergeCandidates([]);
+            return;
+        }
+
+        setSearchingMerge(true);
+        try {
+            const res = await fetch(`/api/patients?search=${encodeURIComponent(searchTerm)}&limit=10`);
+            if (res.ok) {
+                const data = await res.json();
+                // Filter out current patient
+                setMergeCandidates(data.patients.filter((p: MergeCandidate) => p.id !== parseInt(id)));
+            }
+        } catch {
+            // Silent fail
+        } finally {
+            setSearchingMerge(false);
+        }
+    };
+
+    // Handle merge
+    const handleMerge = async () => {
+        if (!selectedMergePatient) return;
+
+        const confirmMsg = `This will merge "${selectedMergePatient.name}" INTO "${patient?.name}". All visits, receipts, and appointments from ${selectedMergePatient.name} will be transferred to ${patient?.name}. ${selectedMergePatient.name}'s record will be deleted. Continue?`;
+        
+        if (!confirm(confirmMsg)) return;
+
+        setMerging(true);
+        try {
+            const res = await fetch('/api/patients/merge', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    primaryPatientId: parseInt(id),
+                    secondaryPatientId: selectedMergePatient.id
+                })
+            });
+
+            if (res.ok) {
+                setShowMergeDialog(false);
+                setSelectedMergePatient(null);
+                setMergeSearch('');
+                // Refresh patient data
+                const patientRes = await fetch(`/api/patients/${id}`);
+                if (patientRes.ok) {
+                    const data = await patientRes.json();
+                    setPatient(data.patient);
+                    setVisits(data.visits || []);
+                }
+                alert('Patients merged successfully!');
+            } else {
+                const data = await res.json();
+                alert(data.error || 'Failed to merge patients');
+            }
+        } catch {
+            alert('Network error');
+        } finally {
+            setMerging(false);
+        }
+    };
+
     const formatPhoneDisplay = (phone: string | null) => {
         if (!phone) return null;
         return `+91 ${phone}`;
@@ -142,6 +229,102 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
 
     return (
         <div className="space-y-6 animate-fade-in">
+            {/* Merge Dialog */}
+            {showMergeDialog && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <Card className="w-full max-w-lg mx-4 max-h-[80vh] overflow-hidden flex flex-col">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <GitMerge className="w-5 h-5" />
+                                Merge Patient Records
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4 overflow-y-auto flex-1">
+                            <p className="text-sm text-muted-foreground">
+                                Search for a duplicate patient to merge into <strong>{patient.name}</strong>. 
+                                All visits, receipts, and appointments will be transferred to this patient.
+                            </p>
+                            
+                            <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                                <Input
+                                    placeholder="Search by name or phone..."
+                                    value={mergeSearch}
+                                    onChange={(e) => {
+                                        setMergeSearch(e.target.value);
+                                        searchMergeCandidates(e.target.value);
+                                    }}
+                                    className="pl-10"
+                                />
+                            </div>
+
+                            {searchingMerge && (
+                                <div className="flex items-center justify-center py-4">
+                                    <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                                </div>
+                            )}
+
+                            {mergeCandidates.length > 0 && (
+                                <div className="space-y-2 max-h-48 overflow-y-auto">
+                                    {mergeCandidates.map((candidate) => (
+                                        <div
+                                            key={candidate.id}
+                                            onClick={() => setSelectedMergePatient(candidate)}
+                                            className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                                                selectedMergePatient?.id === candidate.id 
+                                                    ? 'border-primary bg-primary/5' 
+                                                    : 'border-border hover:bg-accent/50'
+                                            }`}
+                                        >
+                                            <p className="font-medium">{candidate.name}</p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {candidate.age && `${candidate.age} yrs`}
+                                                {candidate.gender && `, ${candidate.gender}`}
+                                                {candidate.phone && ` • +91 ${candidate.phone}`}
+                                                {candidate.city && ` • ${candidate.city}`}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {selectedMergePatient && (
+                                <div className="p-3 bg-warning/10 border border-warning/30 rounded-lg">
+                                    <p className="text-sm font-medium">Selected for merge:</p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {selectedMergePatient.name} will be merged INTO {patient.name}
+                                    </p>
+                                </div>
+                            )}
+
+                            <div className="flex gap-2 justify-end pt-2">
+                                <Button variant="outline" onClick={() => {
+                                    setShowMergeDialog(false);
+                                    setSelectedMergePatient(null);
+                                    setMergeSearch('');
+                                    setMergeCandidates([]);
+                                }} disabled={merging}>
+                                    Cancel
+                                </Button>
+                                <Button onClick={handleMerge} disabled={!selectedMergePatient || merging}>
+                                    {merging ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                            Merging...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <GitMerge className="w-4 h-4 mr-2" />
+                                            Merge Patients
+                                        </>
+                                    )}
+                                </Button>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
+
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div className="flex items-center gap-4">
@@ -175,15 +358,25 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                         </Button>
                     </Link>
                     {user?.role === 'doctor' && (
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            onClick={handleDelete}
-                            disabled={deleting}
-                            className="text-destructive hover:bg-destructive hover:text-destructive-foreground"
-                        >
-                            <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <>
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => setShowMergeDialog(true)}
+                                title="Merge with another patient"
+                            >
+                                <GitMerge className="w-4 h-4" />
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={handleDelete}
+                                disabled={deleting}
+                                className="text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                            </Button>
+                        </>
                     )}
                 </div>
             </div>

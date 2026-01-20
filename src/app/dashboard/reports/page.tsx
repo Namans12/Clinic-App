@@ -254,7 +254,7 @@ export default function ReportsPage() {
                                             />
                                             <YAxis tickFormatter={(value) => `₹${value}`} />
                                             <Tooltip
-                                                formatter={(value: number) => [formatCurrency(value), 'Earnings']}
+                                                formatter={(value) => [formatCurrency(value as number), 'Earnings']}
                                                 labelFormatter={(label) => new Date(label).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                                             />
                                             <Bar dataKey="earnings" fill="#dc2626" radius={[4, 4, 0, 0]} />
@@ -294,7 +294,7 @@ export default function ReportsPage() {
                                                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                                     ))}
                                                 </Pie>
-                                                <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                                                <Tooltip formatter={(value) => formatCurrency(value as number)} />
                                             </PieChart>
                                         </ResponsiveContainer>
                                         <div className="flex-1 space-y-3">
@@ -344,8 +344,8 @@ export default function ReportsPage() {
                                             />
                                             <YAxis tickFormatter={(value) => `₹${value}`} />
                                             <Tooltip
-                                                formatter={(value: number, name: string) => [
-                                                    name === 'earnings' ? formatCurrency(value) : value,
+                                                formatter={(value, name) => [
+                                                    name === 'earnings' ? formatCurrency(value as number) : value,
                                                     name === 'earnings' ? 'Earnings' : 'Visits'
                                                 ]}
                                             />

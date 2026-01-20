@@ -95,7 +95,7 @@ export async function PUT(
         db.prepare(`
       UPDATE patients SET
         first_name = ?, middle_name = ?, last_name = ?,
-        age = ?, gender = ?, phone = ?,
+        date_of_birth = ?, age = ?, gender = ?, phone = ?,
         address_line1 = ?, address_line2 = ?, city = ?, state = ?, pincode = ?,
         blood_group = ?, allergies = ?, chronic_conditions = ?,
         emergency_contact_name = ?, emergency_contact_relation = ?, emergency_contact_phone = ?,
@@ -106,6 +106,7 @@ export async function PUT(
             data.first_name,
             data.middle_name || null,
             data.last_name,
+            data.date_of_birth || null,
             data.age || null,
             data.gender || null,
             data.phone || null,
@@ -140,7 +141,7 @@ export async function PUT(
     }
 }
 
-// DELETE - Delete patient (doctor only)
+// DELETE - Soft delete patient (doctor only)
 export async function DELETE(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -157,21 +158,28 @@ export async function DELETE(
     const { id } = await params;
 
     try {
-        const patient = db.prepare('SELECT first_name, last_name FROM patients WHERE id = ?').get(id) as { first_name: string; last_name: string } | undefined;
+        const patient = db.prepare('SELECT first_name, last_name, is_deleted FROM patients WHERE id = ?').get(id) as { first_name: string; last_name: string; is_deleted: number } | undefined;
 
         if (!patient) {
             return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
         }
 
-        // Delete related records first
-        db.prepare('DELETE FROM appointments WHERE patient_id = ?').run(id);
-        db.prepare('DELETE FROM visits WHERE patient_id = ?').run(id);
-        db.prepare('DELETE FROM receipts WHERE patient_id = ?').run(id);
-        db.prepare('DELETE FROM patients WHERE id = ?').run(id);
+        if (patient.is_deleted === 1) {
+            return NextResponse.json({ error: 'Patient already deleted' }, { status: 400 });
+        }
 
-        logAudit(user.id, 'DELETE', 'patient', parseInt(id), `Deleted patient: ${patient.first_name} ${patient.last_name}`);
+        // Soft delete - mark as deleted instead of actually deleting
+        db.prepare(`
+            UPDATE patients 
+            SET is_deleted = 1, 
+                deleted_at = CURRENT_TIMESTAMP, 
+                deleted_by = ?
+            WHERE id = ?
+        `).run(user.id, id);
 
-        return NextResponse.json({ success: true });
+        logAudit(user.id, 'DELETE', 'patient', parseInt(id), `Soft deleted patient: ${patient.first_name} ${patient.last_name}`);
+
+        return NextResponse.json({ success: true, message: 'Patient archived successfully' });
     } catch (error) {
         console.error('Error deleting patient:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

@@ -138,8 +138,8 @@ export async function POST(request: NextRequest) {
         const visitStmt = db.prepare(`
       INSERT INTO visits (
         patient_id, receipt_id, consultation_types,
-        diagnosis, prescription, doctor_notes, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        diagnosis, prescription, doctor_notes, follow_up_date, follow_up_notes, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
         visitStmt.run(
@@ -149,8 +149,13 @@ export async function POST(request: NextRequest) {
             data.diagnosis || null,
             data.prescription || null,
             data.doctor_notes || null,
+            data.follow_up_date || null,
+            data.follow_up_notes || null,
             user.id
         );
+
+        // Update patient's updated_at to reflect the new visit
+        db.prepare(`UPDATE patients SET updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(data.patient_id);
 
         logAudit(user.id, 'CREATE', 'receipt', receiptInfo.lastInsertRowid as number, `Created receipt: ${receiptNo}`);
 

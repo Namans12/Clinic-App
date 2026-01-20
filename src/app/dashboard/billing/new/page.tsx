@@ -34,9 +34,9 @@ export default function NewBillingPage() {
 
     const [formData, setFormData] = useState({
         consultation_types: [] as string[],
-        consultancy_amount: CONSULTATION_TYPES.consultancy.defaultPrice,
-        ecg_amount: CONSULTATION_TYPES.ecg.defaultPrice,
-        echo_amount: CONSULTATION_TYPES.echo.defaultPrice,
+        consultancy_amount: CONSULTATION_TYPES.consultancy.defaultPrice as number,
+        ecg_amount: CONSULTATION_TYPES.ecg.defaultPrice as number,
+        echo_amount: CONSULTATION_TYPES.echo.defaultPrice as number,
         payment_mode: 'Cash',
         payment_status: 'Paid',
         amount_paid: 0,
@@ -44,6 +44,8 @@ export default function NewBillingPage() {
         prescription: '',
         doctor_notes: '',
         notes: '',
+        follow_up_date: '',
+        follow_up_notes: '',
     });
 
     // Fetch preselected patient
@@ -376,6 +378,26 @@ export default function NewBillingPage() {
                             placeholder="Enter prescription..."
                             rows={3}
                         />
+                        
+                        <div className="border-t pt-4 mt-4">
+                            <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Follow-up Scheduling</h4>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <Input
+                                    label="Follow-up Date (Optional)"
+                                    type="date"
+                                    value={formData.follow_up_date}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, follow_up_date: e.target.value }))}
+                                    min={new Date().toISOString().split('T')[0]}
+                                />
+                                <Textarea
+                                    label="Follow-up Notes"
+                                    value={formData.follow_up_notes}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, follow_up_notes: e.target.value }))}
+                                    placeholder="Reason for follow-up, instructions, etc."
+                                    rows={2}
+                                />
+                            </div>
+                        </div>
                     </CardContent>
                 </Card>
 

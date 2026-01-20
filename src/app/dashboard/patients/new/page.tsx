@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
 import { BLOOD_GROUPS } from '@/lib/utils';
-import { ArrowLeft, Loader2, Save, AlertTriangle, User } from 'lucide-react';
+import { ArrowLeft, Loader2, Save, AlertTriangle, User, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 
 interface PotentialDuplicate {
@@ -20,6 +20,10 @@ interface PotentialDuplicate {
     gender?: string;
     phone?: string;
     city?: string;
+    match_reason?: string;
+    match_confidence?: 'HIGH' | 'MEDIUM' | 'LOW';
+    years_since_registered?: number;
+    expected_current_age?: number;
 }
 
 const INDIAN_STATES = [
@@ -47,6 +51,7 @@ export default function NewPatientPage() {
         first_name: '',
         middle_name: '',
         last_name: '',
+        date_of_birth: '',
         age: '',
         gender: '',
         phone: '',
@@ -84,6 +89,27 @@ export default function NewPatientPage() {
             return;
         }
 
+        // For date of birth, auto-calculate age
+        if (name === 'date_of_birth') {
+            setFormData(prev => {
+                const newData = { ...prev, [name]: value };
+                if (value) {
+                    const birthDate = new Date(value);
+                    const today = new Date();
+                    let age = today.getFullYear() - birthDate.getFullYear();
+                    const monthDiff = today.getMonth() - birthDate.getMonth();
+                    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+                        age--;
+                    }
+                    if (age >= 0 && age <= 150) {
+                        newData.age = String(age);
+                    }
+                }
+                return newData;
+            });
+            return;
+        }
+
         // For age, ensure strictly positive integer, max 3 digits
         if (name === 'age') {
             // Allow empty str for deletion
@@ -116,15 +142,9 @@ export default function NewPatientPage() {
 
     // Debounced duplicate check
     const checkForDuplicates = useCallback(async () => {
-        const { first_name, last_name, phone, age } = formData;
+        const { first_name, last_name, phone, age, city } = formData;
 
         if (!first_name.trim() || !last_name.trim()) {
-            setDuplicates([]);
-            return;
-        }
-
-        // Need at least name + (phone or age) for a meaningful check
-        if (!phone && !age) {
             setDuplicates([]);
             return;
         }
@@ -139,6 +159,7 @@ export default function NewPatientPage() {
                     last_name: last_name.trim(),
                     phone: phone || undefined,
                     age: age ? parseInt(age) : undefined,
+                    city: city || undefined,
                 }),
             });
 
@@ -162,7 +183,7 @@ export default function NewPatientPage() {
         }, 500);
 
         return () => clearTimeout(timer);
-    }, [formData.first_name, formData.last_name, formData.phone, formData.age, checkForDuplicates, bypassDuplicateCheck]);
+    }, [formData.first_name, formData.last_name, formData.phone, formData.age, formData.city, checkForDuplicates, bypassDuplicateCheck]);
 
     const handleFirstNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Tab' && !e.shiftKey) {
@@ -220,6 +241,7 @@ export default function NewPatientPage() {
                 body: JSON.stringify({
                     ...formData,
                     age: formData.age ? parseInt(formData.age) : undefined,
+                    date_of_birth: formData.date_of_birth || undefined,
                 }),
             });
 
@@ -269,45 +291,75 @@ export default function NewPatientPage() {
                                 <div className="flex items-center gap-2 text-warning">
                                     <AlertTriangle className="w-5 h-5" />
                                     <span className="font-medium">Potential duplicate found!</span>
+                                    {checkingDuplicates && <Loader2 className="w-4 h-4 animate-spin" />}
                                 </div>
                                 <p className="text-sm text-muted-foreground">
-                                    A patient with similar details already exists. You can use the existing record or create a new one.
+                                    Similar patient records found. If this is a returning patient, use their existing record to add a new visit.
                                 </p>
                                 <div className="space-y-2">
                                     {duplicates.map((dup) => (
                                         <div key={dup.id} className="flex items-center justify-between p-3 bg-background rounded-md border">
                                             <div className="flex items-center gap-3">
-                                                <User className="w-8 h-8 text-muted-foreground" />
+                                                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold ${
+                                                    dup.match_confidence === 'HIGH' 
+                                                        ? 'bg-destructive/10 text-destructive' 
+                                                        : dup.match_confidence === 'MEDIUM'
+                                                        ? 'bg-warning/10 text-warning'
+                                                        : 'bg-muted text-muted-foreground'
+                                                }`}>
+                                                    {dup.match_confidence === 'HIGH' ? '!' : dup.match_confidence === 'MEDIUM' ? '?' : '~'}
+                                                </div>
                                                 <div>
                                                     <p className="font-medium">{dup.name}</p>
                                                     <p className="text-xs text-muted-foreground">
                                                         {dup.age && `${dup.age} yrs`}
+                                                        {dup.expected_current_age && dup.expected_current_age !== dup.age && ` (now ~${dup.expected_current_age})`}
                                                         {dup.gender && `, ${dup.gender}`}
                                                         {dup.phone && ` • +91 ${dup.phone}`}
                                                         {dup.city && ` • ${dup.city}`}
                                                     </p>
+                                                    {dup.match_reason && (
+                                                        <p className="text-xs text-primary mt-0.5">{dup.match_reason}</p>
+                                                    )}
                                                 </div>
                                             </div>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => router.push(`/dashboard/patients/${dup.id}`)}
-                                            >
-                                                Use This
-                                            </Button>
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => router.push(`/dashboard/billing/new?patient=${dup.id}`)}
+                                                    className="text-xs"
+                                                >
+                                                    New Visit
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="default"
+                                                    size="sm"
+                                                    onClick={() => router.push(`/dashboard/patients/${dup.id}`)}
+                                                    className="text-xs"
+                                                >
+                                                    View
+                                                </Button>
+                                            </div>
                                         </div>
                                     ))}
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-muted-foreground"
-                                    onClick={() => setBypassDuplicateCheck(true)}
-                                >
-                                    Create new patient anyway
-                                </Button>
+                                <div className="flex items-center justify-between pt-2 border-t border-warning/20">
+                                    <p className="text-xs text-muted-foreground">
+                                        Not the same person?
+                                    </p>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setBypassDuplicateCheck(true)}
+                                    >
+                                        <UserPlus className="w-4 h-4 mr-2" />
+                                        Create as New Patient
+                                    </Button>
+                                </div>
                             </div>
                         )}
 
@@ -343,7 +395,15 @@ export default function NewPatientPage() {
                             />
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-3">
+                        <div className="grid gap-4 sm:grid-cols-4">
+                            <Input
+                                label="Date of Birth"
+                                name="date_of_birth"
+                                type="date"
+                                value={formData.date_of_birth}
+                                onChange={handleChange}
+                                max={new Date().toISOString().split('T')[0]}
+                            />
                             <Input
                                 label="Age"
                                 name="age"
@@ -363,6 +423,7 @@ export default function NewPatientPage() {
                                     { value: 'Male', label: 'Male' },
                                     { value: 'Female', label: 'Female' },
                                     { value: 'Other', label: 'Other' },
+                                    { value: 'Unknown', label: 'Unknown' },
                                 ]}
                                 placeholder="Select gender"
                             />
@@ -470,7 +531,15 @@ export default function NewPatientPage() {
 
                         {/* Emergency Contact */}
                         <div className="border-t pt-4 mt-4">
-                            <h3 className="font-medium mb-4">Emergency Contact (Optional)</h3>
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="font-medium">Emergency Contact {parseInt(formData.age) >= 60 ? '' : '(Optional)'}</h3>
+                                {parseInt(formData.age) >= 60 && !formData.emergency_contact_phone && (
+                                    <span className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                                        <AlertTriangle className="w-3 h-3" />
+                                        Recommended for patients 60+
+                                    </span>
+                                )}
+                            </div>
                             <div className="space-y-4">
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <Input
