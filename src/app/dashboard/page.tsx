@@ -14,6 +14,9 @@ import {
     TrendingUp,
     ArrowRight,
     Activity,
+    Bell,
+    Clock,
+    AlertTriangle,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -49,10 +52,22 @@ interface DashboardStats {
     };
 }
 
+interface FollowUp {
+    id: number;
+    patient_id: number;
+    patient_name: string;
+    follow_up_date: string;
+    follow_up_notes: string | null;
+    diagnosis: string | null;
+    days_until: number;
+}
+
 export default function DashboardPage() {
     const { user } = useAuth();
     const [stats, setStats] = useState<DashboardStats | null>(null);
     const [loading, setLoading] = useState(true);
+    const [followUps, setFollowUps] = useState<{ overdue: FollowUp[]; today: FollowUp[]; upcoming: FollowUp[] } | null>(null);
+    const [followUpsLoading, setFollowUpsLoading] = useState(true);
 
     useEffect(() => {
         const fetchStats = async () => {
@@ -74,7 +89,22 @@ export default function DashboardPage() {
             }
         };
 
+        const fetchFollowUps = async () => {
+            try {
+                const res = await fetch('/api/follow-ups');
+                if (res.ok) {
+                    const data = await res.json();
+                    setFollowUps(data.followUps);
+                }
+            } catch (error) {
+                console.error('Failed to fetch follow-ups:', error);
+            } finally {
+                setFollowUpsLoading(false);
+            }
+        };
+
         fetchStats();
+        fetchFollowUps();
     }, [user]);
 
     const isDoctor = user?.role === 'doctor';
@@ -210,6 +240,105 @@ export default function DashboardPage() {
                         </CardContent>
                     </Card>
                 </div>
+            )}
+
+            {/* Follow-up Reminders Widget */}
+            {isDoctor && (
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                        <CardTitle className="flex items-center gap-2">
+                            <Bell className="w-5 h-5" />
+                            Follow-up Reminders
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        {followUpsLoading ? (
+                            <div className="text-center py-4 text-muted-foreground">Loading...</div>
+                        ) : followUps && ((followUps.overdue?.length || 0) > 0 || (followUps.today?.length || 0) > 0 || (followUps.upcoming?.length || 0) > 0) ? (
+                            <div className="space-y-4">
+                                {/* Overdue */}
+                                {(followUps.overdue?.length || 0) > 0 && (
+                                    <div>
+                                        <div className="flex items-center gap-2 text-destructive mb-2">
+                                            <AlertTriangle className="w-4 h-4" />
+                                            <span className="font-medium text-sm">Overdue ({followUps.overdue?.length || 0})</span>
+                                        </div>
+                                        <div className="space-y-2">
+                                            {followUps.overdue?.slice(0, 3).map((fu) => (
+                                                <Link
+                                                    key={fu.id}
+                                                    href={`/dashboard/patients/${fu.patient_id}`}
+                                                    className="flex items-center justify-between p-2 rounded-lg border border-destructive/30 bg-destructive/5 hover:bg-destructive/10 transition-colors"
+                                                >
+                                                    <div>
+                                                        <p className="font-medium text-sm">{fu.patient_name}</p>
+                                                        <p className="text-xs text-muted-foreground">{fu.follow_up_notes || fu.diagnosis || 'Follow-up scheduled'}</p>
+                                                    </div>
+                                                    <Badge variant="destructive">{Math.abs(fu.days_until)} days ago</Badge>
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Today */}
+                                {(followUps.today?.length || 0) > 0 && (
+                                    <div>
+                                        <div className="flex items-center gap-2 text-primary mb-2">
+                                            <Clock className="w-4 h-4" />
+                                            <span className="font-medium text-sm">Today ({followUps.today?.length || 0})</span>
+                                        </div>
+                                        <div className="space-y-2">
+                                            {followUps.today?.map((fu) => (
+                                                <Link
+                                                    key={fu.id}
+                                                    href={`/dashboard/patients/${fu.patient_id}`}
+                                                    className="flex items-center justify-between p-2 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors"
+                                                >
+                                                    <div>
+                                                        <p className="font-medium text-sm">{fu.patient_name}</p>
+                                                        <p className="text-xs text-muted-foreground">{fu.follow_up_notes || fu.diagnosis || 'Follow-up scheduled'}</p>
+                                                    </div>
+                                                    <Badge variant="default">Today</Badge>
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Upcoming */}
+                                {(followUps.upcoming?.length || 0) > 0 && (
+                                    <div>
+                                        <div className="flex items-center gap-2 text-muted-foreground mb-2">
+                                            <Calendar className="w-4 h-4" />
+                                            <span className="font-medium text-sm">Upcoming ({followUps.upcoming?.length || 0})</span>
+                                        </div>
+                                        <div className="space-y-2">
+                                            {followUps.upcoming?.slice(0, 3).map((fu) => (
+                                                <div key={fu.id}>
+                                                    <Link
+                                                        href={`/dashboard/patients/${fu.patient_id}`}
+                                                        className="flex items-center justify-between p-2 rounded-lg border border-border hover:bg-accent/50 transition-colors"
+                                                    >
+                                                        <div>
+                                                            <p className="font-medium text-sm">{fu.patient_name}</p>
+                                                            <p className="text-xs text-muted-foreground">{fu.follow_up_notes || fu.diagnosis || 'Follow-up scheduled'}</p>
+                                                        </div>
+                                                        <Badge variant="secondary">In {fu.days_until} days</Badge>
+                                                    </Link>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="text-center py-4 text-muted-foreground">
+                                No follow-up reminders scheduled
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
             )}
 
             {/* Recent Receipts - Only for Doctor */}
