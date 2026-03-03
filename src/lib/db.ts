@@ -14,6 +14,9 @@ const db = new Database(dbPath);
 // Enable WAL mode for better performance
 db.pragma('journal_mode = WAL');
 
+// Enforce foreign key constraints (SQLite disables them by default)
+db.pragma('foreign_keys = ON');
+
 // Initialize database schema
 db.exec(`
   -- Users table

@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
       dateFilter = '1=1';
     }
 
-    // Total earnings for period
+    // Total earnings for period (exclude cancelled receipts)
     const earnings = db.prepare(`
       SELECT 
         COALESCE(SUM(total_amount), 0) as total_earnings,
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
         COALESCE(SUM(amount_due), 0) as amount_pending,
         COUNT(*) as receipt_count
       FROM receipts
-      WHERE ${dateFilter}
+      WHERE ${dateFilter} AND (status IS NULL OR status != 'Cancelled')
     `).get(...params) as {
       total_earnings: number;
       amount_collected: number;
@@ -62,14 +62,14 @@ export async function GET(request: NextRequest) {
       receipt_count: number;
     };
 
-    // Patient count for period
+    // Patient count for period (exclude cancelled receipts)
     const patients = db.prepare(`
       SELECT COUNT(DISTINCT patient_id) as patient_count
       FROM receipts
-      WHERE ${dateFilter}
+      WHERE ${dateFilter} AND (status IS NULL OR status != 'Cancelled')
     `).get(...params) as { patient_count: number };
 
-    // Consultation type breakdown
+    // Consultation type breakdown (exclude cancelled receipts)
     const consultationBreakdown = db.prepare(`
       SELECT 
         COALESCE(SUM(consultancy_amount), 0) as consultancy_total,
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
         SUM(CASE WHEN consultation_types LIKE '%ecg%' THEN 1 ELSE 0 END) as ecg_count,
         SUM(CASE WHEN consultation_types LIKE '%echo%' THEN 1 ELSE 0 END) as echo_count
       FROM receipts
-      WHERE ${dateFilter}
+      WHERE ${dateFilter} AND (status IS NULL OR status != 'Cancelled')
     `).get(...params);
 
     // Today's appointments
@@ -89,47 +89,62 @@ export async function GET(request: NextRequest) {
       AND status = 'Scheduled'
     `).get() as { count: number };
 
-    // Daily earnings for chart (last 7 days)
+    // Daily earnings for chart (use the selected dateFilter, exclude cancelled)
     const dailyEarnings = db.prepare(`
       SELECT 
         date(created_at) as date,
         SUM(total_amount) as earnings,
         COUNT(*) as visits
       FROM receipts
-      WHERE date(created_at) >= date('now', 'localtime', '-7 days')
+      WHERE ${dateFilter}
+        AND (status IS NULL OR status != 'Cancelled')
       GROUP BY date(created_at)
       ORDER BY date(created_at) ASC
-    `).all();
+    `).all(...params);
 
-    // Monthly earnings for chart (last 6 months)
+    // Monthly earnings for chart (use same period for consistency, exclude cancelled)
     const monthlyEarnings = db.prepare(`
       SELECT 
         strftime('%Y-%m', created_at) as month,
         SUM(total_amount) as earnings,
         COUNT(*) as visits
       FROM receipts
-      WHERE date(created_at) >= date('now', 'localtime', '-180 days')
+      WHERE ${dateFilter}
+        AND (status IS NULL OR status != 'Cancelled')
       GROUP BY strftime('%Y-%m', created_at)
       ORDER BY month ASC
-    `).all();
+    `).all(...params);
 
-    // Total stats (all time)
+    // Total stats (all time, exclude soft-deleted patients and cancelled receipts)
     const totalStats = db.prepare(`
       SELECT 
-        (SELECT COUNT(*) FROM patients) as total_patients,
-        (SELECT COALESCE(SUM(total_amount), 0) FROM receipts) as total_revenue,
-        (SELECT COUNT(*) FROM receipts) as total_receipts
+        (SELECT COUNT(*) FROM patients WHERE is_deleted = 0) as total_patients,
+        (SELECT COALESCE(SUM(total_amount), 0) FROM receipts WHERE status IS NULL OR status != 'Cancelled') as total_revenue,
+        (SELECT COUNT(*) FROM receipts WHERE status IS NULL OR status != 'Cancelled') as total_receipts
     `).get();
 
-    // Recent receipts
+    // Recent receipts (exclude cancelled)
     const recentReceipts = db.prepare(`
       SELECT r.*, 
         (p.first_name || ' ' || COALESCE(p.middle_name || ' ', '') || p.last_name) as patient_name
       FROM receipts r
       LEFT JOIN patients p ON r.patient_id = p.id
+      WHERE r.status IS NULL OR r.status != 'Cancelled'
       ORDER BY r.created_at DESC
       LIMIT 5
     `).all();
+
+    // Payment mode breakdown
+    const paymentBreakdown = db.prepare(`
+      SELECT 
+        payment_mode,
+        COUNT(*) as count,
+        COALESCE(SUM(amount_paid), 0) as total
+      FROM receipts
+      WHERE ${dateFilter} AND (status IS NULL OR status != 'Cancelled')
+      GROUP BY payment_mode
+      ORDER BY total DESC
+    `).all(...params);
 
     return NextResponse.json({
       period,
@@ -141,6 +156,7 @@ export async function GET(request: NextRequest) {
       monthlyEarnings,
       totalStats,
       recentReceipts,
+      paymentBreakdown,
     });
   } catch (error) {
     console.error('Error fetching reports:', error);

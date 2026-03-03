@@ -163,7 +163,7 @@ export default function EditPatientPage({ params }: { params: Promise<{ id: stri
                 return;
             }
             const num = parseInt(value);
-            if (!isNaN(num) && num > 0 && String(num).length <= 3) {
+            if (!isNaN(num) && num >= 0 && String(num).length <= 3) {
                 setFormData(prev => ({ ...prev, [name]: String(num) }));
             }
             return;

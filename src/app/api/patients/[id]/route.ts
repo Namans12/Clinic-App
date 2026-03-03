@@ -28,7 +28,7 @@ export async function GET(
       SELECT *,
         (first_name || ' ' || COALESCE(middle_name || ' ', '') || last_name) as name,
         (COALESCE(address_line1, '') || CASE WHEN address_line2 IS NOT NULL THEN ', ' || address_line2 ELSE '' END || CASE WHEN city IS NOT NULL THEN ', ' || city ELSE '' END || CASE WHEN state IS NOT NULL THEN ', ' || state ELSE '' END || CASE WHEN pincode IS NOT NULL THEN ' - ' || pincode ELSE '' END) as address
-      FROM patients WHERE id = ?
+      FROM patients WHERE id = ? AND is_deleted = 0
     `).get(id);
 
         if (!patient) {

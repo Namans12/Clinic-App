@@ -54,6 +54,7 @@ interface ReportData {
         total_revenue: number;
         total_receipts: number;
     };
+    paymentBreakdown: Array<{ payment_mode: string; count: number; total: number }>;
 }
 
 const COLORS = ['#dc2626', '#f97316', '#eab308'];
@@ -365,6 +366,29 @@ export default function ReportsPage() {
                                 )}
                             </CardContent>
                         </Card>
+
+                        {/* Payment Methods */}
+                        {data.paymentBreakdown && data.paymentBreakdown.length > 0 && (
+                            <Card className="lg:col-span-2">
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <Receipt className="w-5 h-5" />
+                                        Payment Methods
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                        {data.paymentBreakdown.map((item) => (
+                                            <div key={item.payment_mode} className="rounded-lg border bg-muted/30 p-4">
+                                                <p className="text-sm font-medium text-muted-foreground">{item.payment_mode || 'N/A'}</p>
+                                                <p className="text-xl font-bold mt-1">{formatCurrency(item.total)}</p>
+                                                <p className="text-xs text-muted-foreground mt-0.5">{item.count} receipt{item.count !== 1 ? 's' : ''}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
                     </div>
                 </>
             ) : (

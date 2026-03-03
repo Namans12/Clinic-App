@@ -16,7 +16,7 @@ export const patientSchema = z.object({
         const date = new Date(val);
         return !isNaN(date.getTime()) && date <= new Date();
     }, 'Invalid date of birth'),
-    age: z.coerce.number().int().min(1, 'Age must be at least 1').max(150, 'Age must be realistic').optional(),
+    age: z.coerce.number().int().min(0, 'Age must be 0 or more').max(150, 'Age must be realistic').optional(),
     gender: z.enum(['Male', 'Female', 'Other', 'Unknown']).optional(),
     phone: z.string()
         .regex(/^[6-9]\d{9}$/, 'Phone number must start with 6-9 and be exactly 10 digits')
