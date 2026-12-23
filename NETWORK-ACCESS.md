@@ -12,7 +12,7 @@ This app runs on a single clinic PC and is accessible to any device on the same 
 npm run dev
 ```
 
-**Production (after build):**
+**Production (after build), recommended for daily use.** Set `JWT_SECRET` first, as described in the README:
 
 ```bash
 npm run build
@@ -75,7 +75,9 @@ After this, the clinic PC always gets the same IP, so bookmarks on phones won't 
 1. Open `http://192.168.1.105:3000` in Chrome
 2. Tap the **⋮ menu** → **"Add to Home screen"**
 3. Tap **"Add"** — the app icon appears on the home screen
-4. Open it — it runs like a native app (no browser bar)
+4. Open the app from the icon
+
+> Over plain `http://`, Chrome adds a shortcut that may still show the browser bar. A full app install and offline support need `https://`.
 
 ### iPhone / iPad (Safari)
 
@@ -114,7 +116,7 @@ No installation needed. Login with the receptionist account. The doctor and rece
 
 - This app is **LAN-only** — it is NOT accessible from the internet.
 - Only devices on your clinic's WiFi network can reach it.
-- Use a **strong WiFi password** to prevent unauthorized access.
+- Use a **strong WiFi password** to prevent unauthorized access. Over `http://`, passwords and patient data are not encrypted on the network, so keep guests on a separate WiFi network.
 - The JWT session expires every 15 minutes (auto-refreshed while active).
 - Rate limiting: login is blocked after 5 failed attempts per IP per 15 minutes.
 - All passwords are hashed with bcrypt — they are never stored in plain text.

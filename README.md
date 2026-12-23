@@ -27,7 +27,7 @@ Everything runs locally — SQLite on the clinic's own machine, JWT sessions, bc
 
 ## What changed since `v2.0`
 
-Added patient merging, follow-ups, backup downloads, an error boundary, and much stricter duplicate detection. The `Final` branch, now merged, added:
+Added patient merging, follow-ups, backup downloads, an error boundary, and much stricter duplicate detection. Also since then:
 
 - Cancelled receipts no longer count towards reports
 - Logins are blocked for 15 minutes after 5 wrong passwords from the same address
@@ -63,6 +63,8 @@ Open <http://localhost:3000>.
 ```bash
 echo "JWT_SECRET=$(openssl rand -hex 32)" > .env.local
 ```
+
+To use the app from a phone or another PC on the clinic network, see [NETWORK-ACCESS.md](NETWORK-ACCESS.md).
 
 Change the default passwords of both accounts straight after the first login. They are visible in this public repository.
 
@@ -129,14 +131,7 @@ If you need sample data for development, write a seed script that generates synt
 
 ## Branches
 
-| Branch | Notes |
-|---|---|
-| `master` *(default)* | Current trunk, including everything from `Final` |
-| `Final` | Merged into `master` |
-| `experimental` | January 2026 trial work, superseded by `master` |
-| `old` | Early snapshot from before `v2.0`'s patient export and sorting; kept for history only |
-
-The original version is tagged `v2.0`.
+All work is on `master`. The original version is tagged `v2.0`.
 
 ## License
 
