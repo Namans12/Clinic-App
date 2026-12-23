@@ -26,6 +26,12 @@ export async function PUT(
         const body = await request.json();
         const { status, notes } = body;
 
+        // Validate status if provided
+        const validStatuses = ['Scheduled', 'Completed', 'Cancelled', 'No-show'];
+        if (status !== undefined && !validStatuses.includes(status)) {
+            return NextResponse.json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` }, { status: 400 });
+        }
+
         const existing = db.prepare('SELECT id, status as old_status, notes as old_notes FROM appointments WHERE id = ?').get(id) as { id: number; old_status: string; old_notes: string | null } | undefined;
         if (!existing) {
             return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
@@ -69,7 +75,7 @@ export async function PUT(
     }
 }
 
-// DELETE - Cancel appointment
+// DELETE - Cancel appointment (doctor only)
 export async function DELETE(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -79,20 +85,34 @@ export async function DELETE(
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    if (user.role !== 'doctor') {
+        return NextResponse.json({ error: 'Forbidden: Doctor access required' }, { status: 403 });
+    }
+
     const { id } = await params;
 
     try {
-        const existing = db.prepare('SELECT id FROM appointments WHERE id = ?').get(id);
+        const existing = db.prepare('SELECT id, status FROM appointments WHERE id = ?').get(id) as { id: number; status: string } | undefined;
         if (!existing) {
             return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
         }
 
-        db.prepare('DELETE FROM appointments WHERE id = ?').run(id);
-        logAudit(user.id, 'DELETE', 'appointment', parseInt(id), 'Deleted appointment');
+        if (existing.status === 'Cancelled') {
+            return NextResponse.json({ error: 'Appointment is already cancelled' }, { status: 400 });
+        }
+
+        const localNow = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).replace(' ', ' ');
+        db.prepare(`
+            UPDATE appointments 
+            SET status = 'Cancelled', status_changed_at = ?, status_changed_by = ?, updated_at = ?
+            WHERE id = ?
+        `).run(localNow, user.id, localNow, id);
+
+        logAudit(user.id, 'DELETE', 'appointment', parseInt(id), 'Cancelled appointment');
 
         return NextResponse.json({ success: true });
     } catch (error) {
-        console.error('Error deleting appointment:', error);
+        console.error('Error cancelling appointment:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

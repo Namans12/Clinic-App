@@ -2,7 +2,12 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import db from './db';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dr-devendra-heart-care-centre-secret-key-2024';
+// In production JWT_SECRET MUST be set as an environment variable.
+// In development a safe fallback is used for convenience.
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+    throw new Error('FATAL: JWT_SECRET environment variable is not set. The application cannot start safely.');
+}
+const JWT_SECRET = process.env.JWT_SECRET || 'dr-devendra-heart-care-dev-only-not-for-production';
 const SESSION_DURATION = 15 * 60 * 1000; // 15 minutes in milliseconds
 
 export interface User {

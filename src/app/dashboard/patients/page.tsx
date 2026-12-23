@@ -96,8 +96,18 @@ export default function PatientsPage() {
             params.set('sortOrder', 'ASC');
             params.set('export', 'true');
 
-            // Trigger download
-            window.location.href = `/api/patients?${params.toString()}`;
+            const response = await fetch(`/api/patients?${params.toString()}`);
+            if (!response.ok) throw new Error('Export failed');
+
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `patients-${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
         } catch (error) {
             console.error('Export failed:', error);
         }

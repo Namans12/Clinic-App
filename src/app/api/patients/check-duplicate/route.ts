@@ -1,5 +1,3 @@
-'use server';
-
 import { NextRequest, NextResponse } from 'next/server';
 import db from '@/lib/db';
 import { verifyToken } from '@/lib/auth';
@@ -84,7 +82,7 @@ export async function POST(request: NextRequest) {
                     (first_name || ' ' || COALESCE(middle_name || ' ', '') || last_name) as name,
                     created_at
                 FROM patients
-                WHERE phone = ?
+                WHERE phone = ? AND is_deleted = 0
                 LIMIT 5
             `).all(phone) as any[];
 
@@ -109,6 +107,7 @@ export async function POST(request: NextRequest) {
                 WHERE LOWER(first_name) = LOWER(?) 
                   AND LOWER(last_name) = LOWER(?)
                   AND phone LIKE ?
+                  AND is_deleted = 0
                 LIMIT 5
             `).all(first_name.trim(), last_name.trim(), `%${phone}%`) as any[];
 
@@ -132,6 +131,7 @@ export async function POST(request: NextRequest) {
                     created_at
                 FROM patients
                 WHERE LOWER(first_name) = LOWER(?) AND LOWER(last_name) = LOWER(?)
+                  AND is_deleted = 0
                 ORDER BY updated_at DESC
                 LIMIT 5
             `).all(first_name.trim(), last_name.trim()) as any[];
@@ -201,6 +201,7 @@ export async function POST(request: NextRequest) {
                     (LOWER(first_name) LIKE LOWER(?) AND LOWER(last_name) LIKE LOWER(?))
                     ${phone ? 'OR phone = ?' : ''}
                 )
+                AND is_deleted = 0
                 LIMIT 10
             `;
             const fuzzyParams = [

@@ -45,11 +45,12 @@ export default function SettingsPage() {
     const [passwordLoading, setPasswordLoading] = useState(false);
     const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
 
-    // Redirect if not doctor
-    if (user && user.role !== 'doctor') {
-        router.push('/dashboard');
-        return null;
-    }
+    // Redirect if not doctor — done inside useEffect to avoid hooks-order violation
+    useEffect(() => {
+        if (user && user.role !== 'doctor') {
+            router.push('/dashboard');
+        }
+    }, [user, router]);
 
     // Fetch existing backups
     const fetchBackups = async () => {
@@ -376,27 +377,23 @@ export default function SettingsPage() {
                 </CardContent>
             </Card>
 
-            {/* Default Credentials */}
-            <Card>
+            {/* Security Notice */}
+            <Card className="border-amber-500/30 bg-amber-500/5">
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
+                    <CardTitle className="flex items-center gap-2 text-amber-600">
                         <Shield className="w-5 h-5" />
-                        Default Login Credentials
+                        Security Reminder
                     </CardTitle>
                     <CardDescription>
-                        Please change these after first login
+                        Keep your account secure
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-3 text-sm">
-                        <div className="p-3 rounded-lg bg-accent">
-                            <p className="font-medium">Doctor Account</p>
-                            <p className="text-muted-foreground">Username: doctor | Password: doctor123</p>
-                        </div>
-                        <div className="p-3 rounded-lg bg-accent">
-                            <p className="font-medium">Receptionist Account</p>
-                            <p className="text-muted-foreground">Username: receptionist | Password: reception123</p>
-                        </div>
+                    <div className="space-y-2 text-sm text-muted-foreground">
+                        <p>• Change your password from the default immediately if you have not done so.</p>
+                        <p>• Never share your login credentials with anyone.</p>
+                        <p>• Use the <strong>Change Password</strong> section above to update your password.</p>
+                        <p>• Both accounts (doctor and receptionist) should have their own unique passwords.</p>
                     </div>
                 </CardContent>
             </Card>

@@ -110,7 +110,7 @@ export default function NewPatientPage() {
             return;
         }
 
-        // For age, ensure strictly positive integer, max 3 digits
+        // For age, ensure non-negative integer, max 3 digits
         if (name === 'age') {
             // Allow empty str for deletion
             if (value === '') {
@@ -119,7 +119,7 @@ export default function NewPatientPage() {
             }
 
             const num = parseInt(value);
-            if (!isNaN(num) && num > 0 && String(num).length <= 3) {
+            if (!isNaN(num) && num >= 0 && String(num).length <= 3) {
                 setFormData(prev => ({ ...prev, [name]: String(num) }));
             }
             return;

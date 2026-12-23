@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { formatDate, formatCurrency } from '@/lib/utils';
-import { Search, Plus, Receipt, Calendar } from 'lucide-react';
+import { Search, Plus, Receipt, Calendar, Download } from 'lucide-react';
 
 interface ReceiptItem {
     id: number;
@@ -19,6 +19,7 @@ interface ReceiptItem {
     payment_mode: string;
     consultation_types: string;
     created_at: string;
+    status: string;
 }
 
 export default function BillingPage() {
@@ -58,6 +59,31 @@ export default function BillingPage() {
         return () => clearTimeout(debounce);
     }, [fetchReceipts]);
 
+    const handleExport = async () => {
+        try {
+            const params = new URLSearchParams();
+            if (search) params.set('search', search);
+            if (startDate) params.set('startDate', startDate);
+            if (endDate) params.set('endDate', endDate);
+            params.set('export', 'true');
+
+            const response = await fetch(`/api/receipts?${params.toString()}`);
+            if (!response.ok) throw new Error('Export failed');
+
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `receipts-${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            console.error('Export failed:', error);
+        }
+    };
+
     const formatConsultationTypes = (types: string) => {
         return types.split(',').map(t => {
             switch (t.trim()) {
@@ -76,12 +102,18 @@ export default function BillingPage() {
                     <h1 className="text-2xl font-bold">Billing</h1>
                     <p className="text-muted-foreground">Manage receipts and payments</p>
                 </div>
-                <Link href="/dashboard/billing/new">
-                    <Button className="gap-2">
-                        <Plus className="w-4 h-4" />
-                        New Receipt
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" onClick={handleExport} className="gap-2">
+                        <Download className="w-4 h-4" />
+                        Export
                     </Button>
-                </Link>
+                    <Link href="/dashboard/billing/new">
+                        <Button className="gap-2">
+                            <Plus className="w-4 h-4" />
+                            New Receipt
+                        </Button>
+                    </Link>
+                </div>
             </div>
 
             {/* Filters */}
@@ -162,19 +194,23 @@ export default function BillingPage() {
                                             </div>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-lg font-bold">{formatCurrency(receipt.total_amount)}</p>
+                                            <p className={`text-lg font-bold ${receipt.status === 'Cancelled' ? 'line-through text-muted-foreground' : ''}`}>{formatCurrency(receipt.total_amount)}</p>
                                             <div className="flex items-center gap-2 justify-end mt-1">
                                                 <span className="text-xs text-muted-foreground">
                                                     {formatDate(receipt.created_at)}
                                                 </span>
-                                                <Badge
-                                                    variant={
-                                                        receipt.payment_status === 'Paid' ? 'success' :
-                                                            receipt.payment_status === 'Pending' ? 'warning' : 'secondary'
-                                                    }
-                                                >
-                                                    {receipt.payment_status}
-                                                </Badge>
+                                                {receipt.status === 'Cancelled' ? (
+                                                    <Badge variant="destructive">Cancelled</Badge>
+                                                ) : (
+                                                    <Badge
+                                                        variant={
+                                                            receipt.payment_status === 'Paid' ? 'success' :
+                                                                receipt.payment_status === 'Pending' ? 'warning' : 'secondary'
+                                                        }
+                                                    >
+                                                        {receipt.payment_status}
+                                                    </Badge>
+                                                )}
                                             </div>
                                         </div>
                                     </div>

@@ -2,17 +2,24 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
 
+// `next build` loads this module in several workers at once. Give each one a
+// throwaway in-memory database so they neither collide nor touch real data.
+const isBuild = process.env.NEXT_PHASE === 'phase-production-build';
+
 // Ensure data directory exists
 const dataDir = path.join(process.cwd(), 'data');
-if (!fs.existsSync(dataDir)) {
+if (!isBuild && !fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
-const dbPath = path.join(dataDir, 'clinic.db');
+const dbPath = isBuild ? ':memory:' : path.join(dataDir, 'clinic.db');
 const db = new Database(dbPath);
 
 // Enable WAL mode for better performance
 db.pragma('journal_mode = WAL');
+
+// Enforce foreign key constraints (SQLite disables them by default)
+db.pragma('foreign_keys = ON');
 
 // Initialize database schema
 db.exec(`
