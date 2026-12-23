@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
+import db from '@/lib/db';
 import fs from 'fs';
 import path from 'path';
 
@@ -23,9 +24,7 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-        const dataDir = path.join(process.cwd(), 'data');
         const backupsDir = path.join(process.cwd(), 'backups');
-        const dbPath = path.join(dataDir, 'clinic.db');
 
         // Create backups directory if it doesn't exist
         if (!fs.existsSync(backupsDir)) {
@@ -37,26 +36,14 @@ export async function POST(request: NextRequest) {
         const backupFilename = `clinic-backup-${timestamp}.db`;
         const backupPath = path.join(backupsDir, backupFilename);
 
-        // Copy database file
-        fs.copyFileSync(dbPath, backupPath);
-
-        // Also copy WAL and SHM files if they exist
-        const walPath = dbPath + '-wal';
-        const shmPath = dbPath + '-shm';
-
-        if (fs.existsSync(walPath)) {
-            fs.copyFileSync(walPath, backupPath + '-wal');
-        }
-        if (fs.existsSync(shmPath)) {
-            fs.copyFileSync(shmPath, backupPath + '-shm');
-        }
+        // Use db.backup() for a consistent, WAL-safe backup
+        await db.backup(backupPath);
 
         // Get list of all backups
         const backups = fs.readdirSync(backupsDir)
             .filter(f => f.endsWith('.db'))
             .map(f => ({
                 filename: f,
-                path: path.join(backupsDir, f),
                 size: fs.statSync(path.join(backupsDir, f)).size,
                 created: fs.statSync(path.join(backupsDir, f)).mtime,
             }))
@@ -66,17 +53,17 @@ export async function POST(request: NextRequest) {
         if (backups.length > 10) {
             const toDelete = backups.slice(10);
             for (const backup of toDelete) {
-                fs.unlinkSync(backup.path);
-                // Also delete associated WAL and SHM files
-                if (fs.existsSync(backup.path + '-wal')) fs.unlinkSync(backup.path + '-wal');
-                if (fs.existsSync(backup.path + '-shm')) fs.unlinkSync(backup.path + '-shm');
+                const oldPath = path.join(backupsDir, backup.filename);
+                fs.unlinkSync(oldPath);
+                // Also delete associated WAL and SHM files if they exist
+                if (fs.existsSync(oldPath + '-wal')) fs.unlinkSync(oldPath + '-wal');
+                if (fs.existsSync(oldPath + '-shm')) fs.unlinkSync(oldPath + '-shm');
             }
         }
 
         return NextResponse.json({
             success: true,
             filename: backupFilename,
-            path: backupPath,
             backupCount: Math.min(backups.length, 10),
         });
     } catch (error) {

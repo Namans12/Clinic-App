@@ -13,18 +13,27 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
         }
 
-        const { currentPassword, newPassword } = await request.json();
+        const body = await request.json();
 
-        if (!currentPassword || !newPassword) {
+        const { currentPassword, newPassword, confirmPassword } = body;
+
+        if (!currentPassword || !newPassword || !confirmPassword) {
             return NextResponse.json(
-                { error: 'Current password and new password are required' },
+                { error: 'Current password, new password, and confirmation are required' },
                 { status: 400 }
             );
         }
 
-        if (newPassword.length < 6) {
+        if (newPassword.length < 8) {
             return NextResponse.json(
-                { error: 'New password must be at least 6 characters' },
+                { error: 'New password must be at least 8 characters' },
+                { status: 400 }
+            );
+        }
+
+        if (newPassword !== confirmPassword) {
+            return NextResponse.json(
+                { error: 'New password and confirmation do not match' },
                 { status: 400 }
             );
         }

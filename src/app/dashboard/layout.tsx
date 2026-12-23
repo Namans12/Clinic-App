@@ -20,6 +20,35 @@ export default function DashboardLayout({
         }
     }, [user, isLoading, router]);
 
+    // Global keyboard shortcuts
+    useEffect(() => {
+        if (!user) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            // Skip if user is typing in an input/textarea/select
+            const target = e.target as HTMLElement;
+            if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) return;
+
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+                switch (e.key.toLowerCase()) {
+                    case 'n':
+                        e.preventDefault();
+                        router.push('/dashboard/patients/new');
+                        break;
+                    case 'b':
+                        e.preventDefault();
+                        router.push('/dashboard/billing/new');
+                        break;
+                    case 'a':
+                        e.preventDefault();
+                        router.push('/dashboard/appointments/new');
+                        break;
+                }
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [user, router]);
+
     if (isLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-background">

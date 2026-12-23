@@ -91,10 +91,15 @@ export default function ReceiptDetailPage({ params }: { params: Promise<{ id: st
             });
 
             if (res.ok) {
-                const data = await res.json();
-                setReceipt(data.receipt);
                 setShowCancelDialog(false);
                 setCancelReason('');
+                // Re-fetch to get updated receipt state
+                const refreshed = await fetch(`/api/receipts/${id}`);
+                if (refreshed.ok) {
+                    const refreshedData = await refreshed.json();
+                    setReceipt(refreshedData.receipt);
+                    setVisit(refreshedData.visit);
+                }
             } else {
                 const data = await res.json();
                 alert(data.error || 'Failed to cancel receipt');
