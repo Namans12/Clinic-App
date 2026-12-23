@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import type { NextRequest } from 'next/server';
 import db from './db';
 
 // In production JWT_SECRET MUST be set as an environment variable.
@@ -79,6 +80,14 @@ export function createToken(user: User): string {
         JWT_SECRET,
         { expiresIn: '15m' }
     );
+}
+
+// Browsers drop `Secure` cookies on plain http, which is how phones and other
+// PCs reach the app over the clinic network. Only set the flag on https.
+export function isHttps(request: NextRequest): boolean {
+    const proto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim()
+        || request.nextUrl.protocol.replace(':', '');
+    return proto === 'https';
 }
 
 // Verify JWT token
