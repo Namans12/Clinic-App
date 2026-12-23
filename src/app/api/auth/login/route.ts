@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyCredentials, createToken } from '@/lib/auth';
+import { verifyCredentials, createToken, isHttps } from '@/lib/auth';
 import { loginSchema } from '@/lib/validations';
 
 // In-memory rate limiter: max 5 attempts per IP per 15 minutes
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
         // Set HTTP-only cookie
         response.cookies.set('auth-token', token, {
             httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
+            secure: isHttps(request),
             sameSite: 'lax',
             maxAge: 15 * 60, // 15 minutes
             path: '/',

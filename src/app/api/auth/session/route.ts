@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyToken, createToken } from '@/lib/auth';
+import { verifyToken, createToken, isHttps } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
     try {
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
         // Refresh the cookie
         response.cookies.set('auth-token', newToken, {
             httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
+            secure: isHttps(request),
             sameSite: 'lax',
             maxAge: 15 * 60,
             path: '/',
