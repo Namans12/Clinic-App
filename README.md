@@ -1,8 +1,6 @@
-# Dr. Devendra Clinic — Practice Management System (Dupe of [Clinic-App-Decoy](https://github.com/Namans12/Clinic-App-Decoy))
+# Dr. Devendra Clinic — Practice Management System
 
 Next.js clinic ERP with separate doctor and receptionist dashboards: patient records, appointments, visit notes, billing with PDF receipts, and reporting. Local SQLite, no cloud.
-
-> **Copy of [`Clinic-App-Decoy`](https://github.com/Namans12/Clinic-App-Decoy)**, taken 2026-01-17 — that repo was created two days earlier and holds the `v2.0` tag. Despite the naming, **this is the maintained version**: all development after the split happened here.
 
 > **Database is not tracked.** `data/clinic.db` is generated locally on first run and is covered by `.gitignore`. Keep it that way — see [Data handling](#data-handling).
 
@@ -16,48 +14,27 @@ Everything runs locally — SQLite on the clinic's own machine, JWT sessions, bc
 
 - **Patient records** — demographics, contact details, blood group, allergies, chronic conditions, emergency contacts, notes
 - **Duplicate detection** on registration
-- **Patient merging** — reconcile records that were entered twice *(added in this repo)*
-- **Follow-ups** — scheduled follow-up tracking *(added in this repo)*
+- **Patient merging** — reconcile records that were entered twice
+- **Follow-ups** — scheduled follow-up tracking
 - **Appointments** — booking, rescheduling, per-day views
 - **Visits** — clinical notes tied to patient history
 - **Billing** — PDF receipts via `@react-pdf/renderer`
 - **Reports** — charted summaries with Recharts
-- **Backups** — create snapshots and **download them** *(download added in this repo)*
+- **Backups** — create snapshots and **download them**
 - **Role-based access** — doctor and receptionist dashboards
 - **Audit log**
-- **Error boundary** — graceful failure instead of a blank page *(added in this repo)*
+- **Error boundary** — graceful failure instead of a blank page
 
-## What changed versus `Clinic-App-Decoy`
+## What changed since `v2.0`
 
-66 files there, 68 here — 47 identical, 17 modified, 4 added, 2 removed.
+Added patient merging, follow-ups, backup downloads, an error boundary, and much stricter duplicate detection. The `Final` branch, now merged, added:
 
-### Added
-
-| File | Purpose |
-|---|---|
-| `src/app/api/patients/merge/route.ts` | Merge duplicate patient records |
-| `src/app/api/follow-ups/route.ts` | Follow-up scheduling |
-| `src/app/api/backup/[filename]/route.ts` | Download a specific backup |
-| `src/components/ErrorBoundary.tsx` | Client-side error boundary |
-
-### Removed
-
-`data/clinic.db-shm` and `data/clinic.db-wal` — SQLite runtime sidecars. Both repos now ignore all `*.db*` artefacts.
-
-### Modified
-
-| File | origin | here | Δ |
-|---|---|---|---|
-| `src/app/api/patients/route.ts` | 233 | 481 | +248 |
-| `src/app/api/patients/check-duplicate/route.ts` | 73 | 257 | +184 |
-| `src/app/api/appointments/route.ts` | 120 | 302 | +182 |
-| `src/app/dashboard/appointments/page.tsx` | 242 | 406 | +164 |
-| `src/app/dashboard/settings/page.tsx` | 261 | 405 | +144 |
-| `src/app/dashboard/page.tsx` | 320 | 450 | +130 |
-| `src/lib/db.ts` | 160 | 262 | +102 |
-| `src/app/dashboard/patients/new/page.tsx` | 549 | 618 | +69 |
-
-Duplicate detection more than tripled in size — the bulk of the work here went into getting patient identity right.
+- Cancelled receipts no longer count towards reports
+- Logins are blocked for 15 minutes after 5 wrong passwords from the same address
+- Only the doctor can cancel appointments, and they are marked cancelled rather than deleted
+- Receipts can be exported as CSV
+- Backups are safe to take while the app is running
+- Security headers, installable app (PWA) files, keyboard shortcuts, and a payment-method breakdown in reports
 
 ## Tech Stack
 
@@ -78,6 +55,16 @@ npm run dev
 ```
 
 Open <http://localhost:3000>.
+
+### Production
+
+`JWT_SECRET` signs login sessions and must be set for both `npm run build` and `npm start`; the app refuses to start in production without it. Use a long random value, and never commit it (`.env*` files are ignored by git):
+
+```bash
+echo "JWT_SECRET=$(openssl rand -hex 32)" > .env.local
+```
+
+Change the default passwords of both accounts straight after the first login. They are visible in this public repository.
 
 ## Scripts
 
@@ -126,7 +113,7 @@ Seven tables: `users`, `patients`, `visits`, `receipts`, `appointments`, `audit_
 
 ## Data handling
 
-This repository is **public** and stores real patient data — names, ages, phone numbers, addresses, and clinical notes. The database is deliberately kept out of version control.
+This repository is **public**, and the app stores real patient data — names, ages, phone numbers, addresses, and clinical notes. The database is deliberately kept out of version control.
 
 `.gitignore` covers:
 
@@ -142,24 +129,14 @@ If you need sample data for development, write a seed script that generates synt
 
 ## Branches
 
-| Branch | Date | Ahead | Notes |
-|---|---|---|---|
-| `master` *(default)* | 2026-01-21 | — | Current trunk |
-| `experimental` | 2026-01-19 | +3 | Patient-feature work — 25 files, +1892/−199. Predates `master`'s tip; likely already folded in |
-| `Final` | 2026-07-27 | +1 | **Newest commit in the repo** — 25 files, +650/−136. Never merged |
-| `old` | 2026-01-17 | — | The `Clinic-App-Decoy` tree at the point of copying |
-
-`Final` holds the most recent work and is not on `master`. Diff it before continuing:
-
-```bash
-git diff master origin/Final
-```
-
-## Related Repositories
-
-| Repo | Relationship |
+| Branch | Notes |
 |---|---|
-| [`Clinic-App-Decoy`](https://github.com/Namans12/Clinic-App-Decoy) | Origin, created 2026-01-15, tagged `v2.0`. Private |
+| `master` *(default)* | Current trunk, including everything from `Final` |
+| `Final` | Merged into `master` |
+| `experimental` | January 2026 trial work, superseded by `master` |
+| `old` | Early snapshot from before `v2.0`'s patient export and sorting; kept for history only |
+
+The original version is tagged `v2.0`.
 
 ## License
 
