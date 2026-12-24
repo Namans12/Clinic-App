@@ -303,7 +303,7 @@ export default function ReceiptDetailPage({ params }: { params: Promise<{ id: st
                         </div>
 
                         {/* Payment Info */}
-                        <div className="bg-gray-100 p-3 rounded mb-4 text-sm">
+                        <div className="bg-muted p-3 rounded mb-4 text-sm">
                             <div className="flex justify-between">
                                 <span><strong>Payment Mode:</strong> {receipt.payment_mode}</span>
                                 <span><strong>Status:</strong> {receipt.payment_status}</span>
@@ -326,7 +326,7 @@ export default function ReceiptDetailPage({ params }: { params: Promise<{ id: st
                         {/* Footer */}
                         <div className="text-center border-t-2 border-black pt-4 mt-6">
                             <p className="font-medium">Thank You! Get Well Soon!</p>
-                            <p className="text-xs text-gray-500 mt-2">This is a computer generated receipt.</p>
+                            <p className="text-xs text-muted-foreground mt-2">This is a computer generated receipt.</p>
                         </div>
                     </CardContent>
                 </Card>

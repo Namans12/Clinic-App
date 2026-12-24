@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { formatDate } from '@/lib/utils';
+import { formatDate, toLocalDateString } from '@/lib/utils';
 import { Plus, Calendar, Clock, Phone, Download, Filter, X, Search } from 'lucide-react';
 
 interface Appointment {
@@ -115,7 +115,7 @@ export default function AppointmentsPage() {
             return;
         }
         if (days === 'today') {
-            const today = new Date().toISOString().split('T')[0];
+            const today = toLocalDateString(new Date());
             setStartDate(today);
             setEndDate(today);
             return;
@@ -124,16 +124,16 @@ export default function AppointmentsPage() {
             const today = new Date();
             const future = new Date();
             future.setDate(today.getDate() + 30);
-            setStartDate(today.toISOString().split('T')[0]);
-            setEndDate(future.toISOString().split('T')[0]);
+            setStartDate(toLocalDateString(today));
+            setEndDate(toLocalDateString(future));
             return;
         }
         const end = new Date();
         const start = new Date();
         start.setDate(end.getDate() - days);
 
-        setEndDate(end.toISOString().split('T')[0]);
-        setStartDate(start.toISOString().split('T')[0]);
+        setEndDate(toLocalDateString(end));
+        setStartDate(toLocalDateString(start));
     };
 
     const getStatusColor = (appointmentStatus: string) => {

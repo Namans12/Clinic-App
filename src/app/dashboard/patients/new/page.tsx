@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
-import { BLOOD_GROUPS } from '@/lib/utils';
+import { BLOOD_GROUPS, toLocalDateString } from '@/lib/utils';
 import { ArrowLeft, Loader2, Save, AlertTriangle, User, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 
@@ -402,7 +402,7 @@ export default function NewPatientPage() {
                                 type="date"
                                 value={formData.date_of_birth}
                                 onChange={handleChange}
-                                max={new Date().toISOString().split('T')[0]}
+                                max={toLocalDateString(new Date())}
                             />
                             <Input
                                 label="Age"
