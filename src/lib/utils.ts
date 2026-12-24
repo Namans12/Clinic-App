@@ -15,9 +15,23 @@ export function formatCurrency(amount: number): string {
     }).format(amount);
 }
 
+// YYYY-MM-DD in local time (toISOString() would give the UTC day, which is yesterday before 5:30 am IST)
+export function toLocalDateString(date: Date): string {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
+// SQLite's CURRENT_TIMESTAMP saves UTC as "YYYY-MM-DD HH:MM:SS" with no time zone, which new Date()
+// would read as local time. Appointment created/updated times are saved in IST, so don't pass those here.
+export function parseDbDate(value: string): Date {
+    const isDbTimestamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value);
+    return new Date(isDbTimestamp ? value.replace(' ', 'T') + 'Z' : value);
+}
+
 // Format date for display
 export function formatDate(date: Date | string): string {
-    const d = typeof date === 'string' ? new Date(date) : date;
+    const d = typeof date === 'string' ? parseDbDate(date) : date;
     return d.toLocaleDateString('en-IN', {
         day: '2-digit',
         month: 'short',
@@ -27,7 +41,7 @@ export function formatDate(date: Date | string): string {
 
 // Format date and time for display
 export function formatDateTime(date: Date | string): string {
-    const d = typeof date === 'string' ? new Date(date) : date;
+    const d = typeof date === 'string' ? parseDbDate(date) : date;
     return d.toLocaleString('en-IN', {
         day: '2-digit',
         month: 'short',

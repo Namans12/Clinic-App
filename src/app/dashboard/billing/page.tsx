@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { formatDate, formatCurrency } from '@/lib/utils';
+import { formatDate, formatCurrency, toLocalDateString } from '@/lib/utils';
 import { Search, Plus, Receipt, Calendar, Download } from 'lucide-react';
 
 interface ReceiptItem {
@@ -74,7 +74,7 @@ export default function BillingPage() {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `receipts-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.download = `receipts-${toLocalDateString(new Date())}.csv`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);

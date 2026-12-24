@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import db, { generateReceiptNo } from '@/lib/db';
 import { verifyToken, logAudit } from '@/lib/auth';
 import { receiptSchema } from '@/lib/validations';
-import { formatPatientAddress } from '@/lib/utils';
+import { formatPatientAddress, parseDbDate, toLocalDateString } from '@/lib/utils';
 
 // Helper to get authenticated user
 function getUser(request: NextRequest) {
@@ -45,12 +45,12 @@ export async function GET(request: NextRequest) {
         }
 
         if (startDate) {
-            query += ` AND date(r.created_at) >= date(?)`;
+            query += ` AND date(r.created_at, 'localtime') >= date(?)`;
             params.push(startDate);
         }
 
         if (endDate) {
-            query += ` AND date(r.created_at) <= date(?)`;
+            query += ` AND date(r.created_at, 'localtime') <= date(?)`;
             params.push(endDate);
         }
 
@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
             const csvHeader = ['Receipt No', 'Date', 'Patient Name', 'Phone', 'Consultation Types', 'Total Amount', 'Amount Paid', 'Amount Due', 'Payment Status', 'Payment Mode', 'Consultancy Amount', 'ECG Amount', 'ECHO Amount', 'Receipt Status'].join(',');
             const csvRows = receipts.map(r => [
                 escapeCSV(r.receipt_no),
-                escapeCSV(new Date(r.created_at).toLocaleDateString('en-IN')),
+                escapeCSV(parseDbDate(r.created_at).toLocaleDateString('en-IN')),
                 escapeCSV(r.patient_name),
                 escapeCSV(r.patient_phone),
                 escapeCSV(formatConsultation(r.consultation_types || '')),
@@ -108,7 +108,7 @@ export async function GET(request: NextRequest) {
             ].join(','));
 
             const csv = [csvHeader, ...csvRows].join('\n');
-            const dateStr = new Date().toISOString().slice(0, 10);
+            const dateStr = toLocalDateString(new Date());
 
             return new Response(csv, {
                 headers: {
