@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
         p.pincode as patient_pincode,
         p.emergency_contact_name as patient_emergency_contact,
         p.emergency_contact_phone as patient_emergency_phone,
-        p.created_at as patient_registered_at
+        datetime(p.created_at, 'localtime') as patient_registered_at
       FROM appointments a
       LEFT JOIN patients p ON a.patient_id = p.id
       WHERE 1=1

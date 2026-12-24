@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import db from '@/lib/db';
+import { parseDbDate, toLocalDateString } from '@/lib/utils';
 import { verifyToken, logAudit } from '@/lib/auth';
 import { patientSchema } from '@/lib/validations';
 
@@ -80,12 +81,12 @@ export async function GET(request: NextRequest) {
         }
 
         if (startDate) {
-            conditions.push(`date(p.created_at) >= date(?)`);
+            conditions.push(`date(p.created_at, 'localtime') >= date(?)`);
             params.push(startDate);
         }
 
         if (endDate) {
-            conditions.push(`date(p.created_at) <= date(?)`);
+            conditions.push(`date(p.created_at, 'localtime') <= date(?)`);
             params.push(endDate);
         }
 
@@ -194,8 +195,8 @@ export async function GET(request: NextRequest) {
             const formatDateISO = (dateStr: string | null): string => {
                 if (!dateStr) return '';
                 try {
-                    const d = new Date(dateStr);
-                    return d.toISOString().split('T')[0]; // YYYY-MM-DD
+                    const d = parseDbDate(dateStr);
+                    return isNaN(d.getTime()) ? '' : toLocalDateString(d); // YYYY-MM-DD
                 } catch {
                     return '';
                 }
@@ -388,7 +389,7 @@ export async function GET(request: NextRequest) {
             return new NextResponse(BOM + csvContent, {
                 headers: {
                     'Content-Type': 'text/csv; charset=utf-8',
-                    'Content-Disposition': `attachment; filename="patients_export_${new Date().toISOString().split('T')[0]}.csv"`
+                    'Content-Disposition': `attachment; filename="patients_export_${toLocalDateString(new Date())}.csv"`
                 }
             });
         }

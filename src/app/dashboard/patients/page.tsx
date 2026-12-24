@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { formatDate } from '@/lib/utils';
+import { formatDate, toLocalDateString } from '@/lib/utils';
 import { Search, Plus, User, Phone, MapPin, ChevronRight, Filter, X, Calendar, Download, ArrowUpDown, Receipt } from 'lucide-react';
 
 interface Patient {
@@ -103,7 +103,7 @@ export default function PatientsPage() {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `patients-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.download = `patients-${toLocalDateString(new Date())}.csv`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -123,8 +123,8 @@ export default function PatientsPage() {
         const start = new Date();
         start.setDate(end.getDate() - days);
 
-        setEndDate(end.toISOString().split('T')[0]);
-        setStartDate(start.toISOString().split('T')[0]);
+        setEndDate(toLocalDateString(end));
+        setStartDate(toLocalDateString(start));
     };
 
     return (
