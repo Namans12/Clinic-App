@@ -15,6 +15,13 @@ export function formatCurrency(amount: number): string {
     }).format(amount);
 }
 
+// YYYY-MM-DD in local time (toISOString() would give the UTC day, which is yesterday before 5:30 am IST)
+export function toLocalDateString(date: Date): string {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
 // Format date for display
 export function formatDate(date: Date | string): string {
     const d = typeof date === 'string' ? new Date(date) : date;

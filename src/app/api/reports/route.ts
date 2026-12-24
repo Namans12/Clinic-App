@@ -28,19 +28,21 @@ export async function GET(request: NextRequest) {
   const endDate = searchParams.get('endDate');
 
   try {
+    // created_at is stored in UTC, so convert it to the clinic PC's local day before comparing or grouping
+    const localDay = `date(created_at, 'localtime')`;
     let dateFilter = '';
     const params: string[] = [];
 
     if (period === 'today') {
-      dateFilter = `date(created_at) = date('now', 'localtime')`;
+      dateFilter = `${localDay} = date('now', 'localtime')`;
     } else if (period === 'week') {
-      dateFilter = `date(created_at) >= date('now', 'localtime', '-7 days')`;
+      dateFilter = `${localDay} >= date('now', 'localtime', '-7 days')`;
     } else if (period === 'month') {
-      dateFilter = `date(created_at) >= date('now', 'localtime', '-30 days')`;
+      dateFilter = `${localDay} >= date('now', 'localtime', '-30 days')`;
     } else if (period === 'year') {
-      dateFilter = `date(created_at) >= date('now', 'localtime', '-365 days')`;
+      dateFilter = `${localDay} >= date('now', 'localtime', '-365 days')`;
     } else if (startDate && endDate) {
-      dateFilter = `date(created_at) >= date(?) AND date(created_at) <= date(?)`;
+      dateFilter = `${localDay} >= date(?) AND ${localDay} <= date(?)`;
       params.push(startDate, endDate);
     } else {
       dateFilter = '1=1';
@@ -92,26 +94,26 @@ export async function GET(request: NextRequest) {
     // Daily earnings for chart (use the selected dateFilter, exclude cancelled)
     const dailyEarnings = db.prepare(`
       SELECT 
-        date(created_at) as date,
+        ${localDay} as date,
         SUM(total_amount) as earnings,
         COUNT(*) as visits
       FROM receipts
       WHERE ${dateFilter}
         AND (status IS NULL OR status != 'Cancelled')
-      GROUP BY date(created_at)
-      ORDER BY date(created_at) ASC
+      GROUP BY ${localDay}
+      ORDER BY ${localDay} ASC
     `).all(...params);
 
     // Monthly earnings for chart (use same period for consistency, exclude cancelled)
     const monthlyEarnings = db.prepare(`
       SELECT 
-        strftime('%Y-%m', created_at) as month,
+        strftime('%Y-%m', created_at, 'localtime') as month,
         SUM(total_amount) as earnings,
         COUNT(*) as visits
       FROM receipts
       WHERE ${dateFilter}
         AND (status IS NULL OR status != 'Cancelled')
-      GROUP BY strftime('%Y-%m', created_at)
+      GROUP BY strftime('%Y-%m', created_at, 'localtime')
       ORDER BY month ASC
     `).all(...params);
 
