@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
 import { ArrowLeft, Loader2, Calendar, Search } from 'lucide-react';
 import Link from 'next/link';
+import { toLocalDateString } from '@/lib/utils';
 
 interface Patient {
     id: number;
@@ -29,7 +30,7 @@ export default function NewAppointmentPage() {
 
     // Get today's date as default
     const today = new Date();
-    const defaultDate = today.toISOString().split('T')[0];
+    const defaultDate = toLocalDateString(today);
 
     // Get next rounded time (round to next 30-min or hour)
     const getDefaultTime = () => {
@@ -218,7 +219,7 @@ export default function NewAppointmentPage() {
                                 type="date"
                                 value={formData.appointment_date}
                                 onChange={(e) => setFormData(prev => ({ ...prev, appointment_date: e.target.value }))}
-                                min={new Date().toISOString().split('T')[0]}
+                                min={toLocalDateString(new Date())}
                                 required
                             />
                             <Input

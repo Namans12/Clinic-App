@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
-import { CONSULTATION_TYPES, PAYMENT_MODES, formatCurrency } from '@/lib/utils';
+import { CONSULTATION_TYPES, PAYMENT_MODES, formatCurrency, toLocalDateString } from '@/lib/utils';
 import { ArrowLeft, Loader2, Receipt, Search } from 'lucide-react';
 import Link from 'next/link';
 
@@ -387,7 +387,7 @@ export default function NewBillingPage() {
                                     type="date"
                                     value={formData.follow_up_date}
                                     onChange={(e) => setFormData(prev => ({ ...prev, follow_up_date: e.target.value }))}
-                                    min={new Date().toISOString().split('T')[0]}
+                                    min={toLocalDateString(new Date())}
                                 />
                                 <Textarea
                                     label="Follow-up Notes"

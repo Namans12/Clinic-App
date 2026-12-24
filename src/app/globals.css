@@ -107,6 +107,17 @@ body {
 
 /* Print styles */
 @media print {
+  /* Paper is white, so print with the light colours even in dark mode */
+  .dark {
+    --background: #f8fafc;
+    --foreground: #0f172a;
+    --card: #ffffff;
+    --card-foreground: #0f172a;
+    --muted: #f1f5f9;
+    --muted-foreground: #64748b;
+    --border: #e2e8f0;
+  }
+
   .no-print {
     display: none !important;
   }

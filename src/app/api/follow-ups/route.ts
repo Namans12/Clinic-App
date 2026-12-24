@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import db from '@/lib/db';
 import { verifyToken } from '@/lib/auth';
+import { toLocalDateString } from '@/lib/utils';
 
 // Helper to get authenticated user
 function getUser(request: NextRequest) {
@@ -46,11 +47,11 @@ export async function GET(request: NextRequest) {
 
         if (includeOverdue) {
             // Include overdue (past dates) and upcoming within specified days
-            query += ` AND v.follow_up_date <= date('now', '+' || ? || ' days')`;
+            query += ` AND v.follow_up_date <= date('now', 'localtime', '+' || ? || ' days')`;
             params.push(days);
         } else {
             // Only upcoming within specified days
-            query += ` AND v.follow_up_date >= date('now') AND v.follow_up_date <= date('now', '+' || ? || ' days')`;
+            query += ` AND v.follow_up_date >= date('now', 'localtime') AND v.follow_up_date <= date('now', 'localtime', '+' || ? || ' days')`;
             params.push(days);
         }
 
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
         const followUps = db.prepare(query).all(...params) as any[];
 
         // Categorize follow-ups
-        const today = new Date().toISOString().split('T')[0];
+        const today = toLocalDateString(new Date());
         const categorized = {
             overdue: [] as any[],
             today: [] as any[],
